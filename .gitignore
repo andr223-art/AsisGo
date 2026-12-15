@@ -1,0 +1,53 @@
+# ============================================================================
+# .gitignore - Proyecto AsisGo
+# ============================================================================
+
+# --- Variables de entorno (NUNCA subir) ---
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# --- Base de datos SQLite local ---
+asistencia.db
+*.db
+*.sqlite
+*.sqlite3
+
+# --- Ejecutables y builds (solo Windows desktop) ---
+dist/
+build/
+*.exe
+*.spec
+compilar.bat
+run_exe.py
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+ENV/
+env/
+.venv/
+
+# --- Logs ---
+*.log
+logs/
+
+# --- OS ---
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# --- IDE ---
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# --- Temporales de pruebas ---
+verificar_neon.py

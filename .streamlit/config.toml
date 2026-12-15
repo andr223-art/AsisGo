@@ -1,0 +1,12 @@
+[theme]
+base = "dark"
+primaryColor = "#4a90a4"
+backgroundColor = "#0e2a38"
+secondaryBackgroundColor = "#16354c"
+textColor = "#e0e0e0"
+
+[server]
+# Vigilancia por sondeo: más confiable en carpetas sincronizadas con OneDrive
+fileWatcherType = "poll"
+# Recargar la app automáticamente cuando cambien los archivos .py
+runOnSave = true
