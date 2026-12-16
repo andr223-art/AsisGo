@@ -599,55 +599,13 @@ def pagina_procesar():
 
         if not trabajadores:
             st.info("No hay trabajadores en el reporte para ajustar.")
+            return
         else:
             # Inicializar excepciones en session_state
             if "exc_descanso" not in ss:
                 ss.exc_descanso = {}  # {pid: {fecha_str: "laboral"|"descanso"}}
 
-            # --- Forzar días laborales (quitar descanso en fechas específicas) ---
-            st.markdown("**\u27a1\ufe0f Forzar días laborales (quitar descanso en fechas específicas)**")
-            st.caption("Úsalo cuando un trabajador cambia su d\xcc\x81a de descanso: marca la fecha como LABORAL para que se cuente como d\xcc\x81a trabajado aunque sea su d\xcc\x81a de descanso habitual. Puedes seleccionar varias combinaciones de trabajador+fecha de una vez.")
-
-            # Construir lista de todas las combinaciones trabajador+fecha disponibles
-            todas_combinaciones = []
-            for pid, info in trabajadores.items():
-                fechas_pid = sorted({t["entrada"].date().isoformat() for t in turnos if t["id"] == pid})
-                for f in fechas_pid:
-                    todas_combinaciones.append(f"{pid} - {info['nombre']} - {f}")
-
-            # Obtener ya forzadas globalmente
-            ya_forzadas = []
-            for pid, fechas in ss.exc_descanso.items():
-                for f, tipo in fechas.items():
-                    if tipo == "laboral":
-                        nombre = trabajadores.get(pid, {}).get("nombre", pid)
-                        ya_forzadas.append(f"{pid} - {nombre} - {f}")
-
-            seleccionadas = st.multiselect(
-                "Seleccionar trabajador(s) y fecha(s) a forzar como LABORAL",
-                options=todas_combinaciones,
-                default=ya_forzadas,
-                key="forzar_multiples",
-                help="Selecciona múltiples combinaciones de trabajador y fecha",
-            )
-
-            col_f1, col_f2 = st.columns([3, 1])
-            if col_f1.button("\U0001f4be Guardar seleccionados", key="btn_forzar_multiples"):
-                nuevo_exc = {}
-                for sel in seleccionadas:
-                    partes = sel.split(" - ")
-                    pid = partes[0]
-                    fecha = partes[-1]
-                    nuevo_exc.setdefault(pid, {})[fecha] = "laboral"
-                ss.exc_descanso = nuevo_exc
-                st.rerun()
-
-            if col_f2.button("\U0001f5d1\ufe0f Limpiar todo", key="btn_limpiar_multiples"):
-                ss.exc_descanso = {}
-                st.rerun()
-
-            if ya_forzadas:
-                st.info(f"\u2705 Fechas ya forzadas como laborales: {', '.join(sorted(ya_forzadas))}")
+            # (Sección de forzar días laborales removida por solicitud del usuario)
             areas_rep = sorted({t.get("area", "") for t in turnos if t.get("area")})
             col_f1, col_f2 = st.columns([2, 3])
             with col_f1:
@@ -809,7 +767,7 @@ def pagina_procesar():
         st.download_button(
             "📊 Excel Completo",
             data=ss.excel,
-            file_name=f"Reporte_asistencia_{min(fechas):%Y%m%d}-{max(fechas):%Y%m%d}.xlsx",
+            file_name=f"Reporte_asistencia_{fecha_inicio:%Y%m%d}-{fecha_fin:%Y%m%d}.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             use_container_width=True,
         )
@@ -819,7 +777,7 @@ def pagina_procesar():
         st.download_button(
             "📋 Solo Resumen",
             data=ss.excel_resumen,
-            file_name=f"Resumen_por_Area_{min(fechas):%Y%m%d}-{max(fechas):%Y%m%d}.xlsx",
+            file_name=f"Resumen_por_Area_{fecha_inicio:%Y%m%d}-{fecha_fin:%Y%m%d}.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             use_container_width=True,
         )
@@ -829,7 +787,7 @@ def pagina_procesar():
         st.download_button(
             "📄 Solo Detalle",
             data=ss.excel_detalle,
-            file_name=f"Detalle_Diario_{min(fechas):%Y%m%d}-{max(fechas):%Y%m%d}.xlsx",
+            file_name=f"Detalle_Diario_{fecha_inicio:%Y%m%d}-{fecha_fin:%Y%m%d}.xlsx",
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             use_container_width=True,
         )
@@ -839,7 +797,7 @@ def pagina_procesar():
         st.download_button(
             "📄 PDF Resumen",
             data=ss.pdf_resumen,
-            file_name=f"Reporte_asistencia_{min(fechas):%Y%m%d}-{max(fechas):%Y%m%d}.pdf",
+            file_name=f"Reporte_asistencia_{fecha_inicio:%Y%m%d}-{fecha_fin:%Y%m%d}.pdf",
             mime="application/pdf",
             use_container_width=True,
         )
@@ -850,7 +808,7 @@ def pagina_procesar():
         st.download_button(
             "📄 CSV Resumen",
             data=motor.generar_csv_resumen(res, cfg),
-            file_name=f"Resumen_{min(fechas):%Y%m%d}-{max(fechas):%Y%m%d}.csv",
+            file_name=f"Resumen_{fecha_inicio:%Y%m%d}-{fecha_fin:%Y%m%d}.csv",
             mime="text/csv",
             use_container_width=True,
         )
@@ -858,7 +816,7 @@ def pagina_procesar():
         st.download_button(
             "📄 CSV Detalle",
             data=motor.generar_csv_detalle(res, cfg),
-            file_name=f"Detalle_{min(fechas):%Y%m%d}-{max(fechas):%Y%m%d}.csv",
+            file_name=f"Detalle_{fecha_inicio:%Y%m%d}-{fecha_fin:%Y%m%d}.csv",
             mime="text/csv",
             use_container_width=True,
         )
