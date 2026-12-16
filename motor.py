@@ -870,6 +870,9 @@ def generar_excel(res, cfg, solo_hoja=None):
         tot_global_ext_nocturna = 0
         fila = 3
         tot_global_turnos = 0
+        tot_global_turnos_diurnos = 0
+        tot_global_turnos_mixtos = 0
+        tot_global_turnos_nocturnos = 0
         tot_global_normales = 0
         tot_global_extras = 0
         tot_global_desc = 0
@@ -894,7 +897,7 @@ def generar_excel(res, cfg, solo_hoja=None):
             fila += 1
 
             # Encabezados de columna
-            headers = ["ID", "Trabajador", "Sede", "Turnos", "Horas Normales",
+            headers = ["ID", "Trabajador", "Sede", "Turnos", "Turnos Diurnos", "Turnos Mixtos", "Turnos Nocturnos", "Horas Normales",
                        "Horas Extras Diurnas", "Minutos Diurnas", "Horas Extras Mixtas", "Minutos Mixtas", "Horas Extras Nocturnas", "Minutos Nocturnas", "Total Horas Extras", "Total Minutos Extras", "Descuento Tardanza"]
             for j, h in enumerate(headers, 1):
                 cell = ws.cell(row=fila, column=j, value=h)
@@ -916,6 +919,9 @@ def generar_excel(res, cfg, solo_hoja=None):
                     (f["Trabajador"], None),
                     (f["Sede (Zlink)"], None),
                     (f["Turnos completos"], "0"),
+                    (f["Turnos diurnos"], "0"),
+                    (f["Turnos mixtos"], "0"),
+                    (f["Turnos nocturnos"], "0"),
                     (_fr(_mm(f["Horas normales"])), DUR),
                     (_fr(mm_diurna), DUR),
                     (mm_diurna, "0"),
@@ -936,6 +942,9 @@ def generar_excel(res, cfg, solo_hoja=None):
             fila += 1
 
             tot_global_turnos += suma_turnos
+            tot_global_turnos_diurnos += sum(f["Turnos diurnos"] for f in pers_area)
+            tot_global_turnos_mixtos += sum(f["Turnos mixtos"] for f in pers_area)
+            tot_global_turnos_nocturnos += sum(f["Turnos nocturnos"] for f in pers_area)
             tot_global_normales += suma_normales
             tot_global_extras += suma_extras
             tot_global_ext_diurna += sum(_mm(f["Horas extras diurnas"]) for f in pers_area)
@@ -949,24 +958,27 @@ def generar_excel(res, cfg, solo_hoja=None):
         c.font = Font(name=F, bold=True, color="FFFFFF", size=11)
         c.fill = GRIS_OSCURO
         c.alignment = Alignment(horizontal="right", vertical="center")
-        NC1 = 14
+        NC1 = 17
         for j in range(4, NC1 + 1):
             _celda(ws, fila, j, None, fill=GRIS_OSCURO)
         _celda(ws, fila, 4, tot_global_turnos, "0", negrita=True, fill=GRIS_OSCURO)
-        _celda(ws, fila, 5, _fr(tot_global_normales), DUR, negrita=True, fill=GRIS_OSCURO)
-        _celda(ws, fila, 6, _fr(tot_global_ext_diurna), DUR, negrita=True, fill=GRIS_OSCURO)
-        _celda(ws, fila, 7, tot_global_ext_diurna, "0", negrita=True, fill=GRIS_OSCURO)
-        _celda(ws, fila, 8, _fr(tot_global_ext_mixta), DUR, negrita=True, fill=GRIS_OSCURO)
-        _celda(ws, fila, 9, tot_global_ext_mixta, "0", negrita=True, fill=GRIS_OSCURO)
-        _celda(ws, fila, 10, _fr(tot_global_ext_nocturna), DUR, negrita=True, fill=GRIS_OSCURO)
-        _celda(ws, fila, 11, tot_global_ext_nocturna, "0", negrita=True, fill=GRIS_OSCURO)
-        _celda(ws, fila, 12, _fr(tot_global_extras), DUR, negrita=True, fill=GRIS_OSCURO)
-        _celda(ws, fila, 13, tot_global_extras, "0", negrita=True, fill=GRIS_OSCURO)
-        _celda(ws, fila, 14, _fr(tot_global_desc), DUR, negrita=True, fill=GRIS_OSCURO)
+        _celda(ws, fila, 5, tot_global_turnos_diurnos, "0", negrita=True, fill=GRIS_OSCURO)
+        _celda(ws, fila, 6, tot_global_turnos_mixtos, "0", negrita=True, fill=GRIS_OSCURO)
+        _celda(ws, fila, 7, tot_global_turnos_nocturnos, "0", negrita=True, fill=GRIS_OSCURO)
+        _celda(ws, fila, 8, _fr(tot_global_normales), DUR, negrita=True, fill=GRIS_OSCURO)
+        _celda(ws, fila, 9, _fr(tot_global_ext_diurna), DUR, negrita=True, fill=GRIS_OSCURO)
+        _celda(ws, fila, 10, tot_global_ext_diurna, "0", negrita=True, fill=GRIS_OSCURO)
+        _celda(ws, fila, 11, _fr(tot_global_ext_mixta), DUR, negrita=True, fill=GRIS_OSCURO)
+        _celda(ws, fila, 12, tot_global_ext_mixta, "0", negrita=True, fill=GRIS_OSCURO)
+        _celda(ws, fila, 13, _fr(tot_global_ext_nocturna), DUR, negrita=True, fill=GRIS_OSCURO)
+        _celda(ws, fila, 14, tot_global_ext_nocturna, "0", negrita=True, fill=GRIS_OSCURO)
+        _celda(ws, fila, 15, _fr(tot_global_extras), DUR, negrita=True, fill=GRIS_OSCURO)
+        _celda(ws, fila, 16, tot_global_extras, "0", negrita=True, fill=GRIS_OSCURO)
+        _celda(ws, fila, 17, _fr(tot_global_desc), DUR, negrita=True, fill=GRIS_OSCURO)
         for j in range(1, NC1 + 1):
             ws.cell(row=fila, column=j).border = BORDE
 # tamaño de celdas resumen de turnos y horas por area
-        _anchos(ws, [16, 30, 20, 10, 18, 22, 16, 22, 16, 24, 16, 20, 18, 20])
+        _anchos(ws, [16, 30, 20, 10, 12, 12, 12, 18, 22, 16, 22, 16, 24, 16, 20, 18, 20])
         _proteger_hoja(ws)
 
     # =============== HOJA 2: DETALLE DIARIO ===============

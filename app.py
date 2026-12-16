@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """
 Procesador de asistencia ZKBio Zlink - Interfaz (Streamlit)
 
@@ -583,7 +583,7 @@ def pagina_procesar():
     if "expander_descanso" not in ss:
         ss.expander_descanso = True
     with st.expander("🕒 Ajustar días de descanso por trabajador (solo este reporte)", expanded=ss.expander_descanso):
-        st.caption("Cambia el día de descanso de los trabajadores que aparecen en el archivo Zlink. Los cambios solo afectan a este reporte, no se guardan en la base de datos.")
+        st.caption("Cambia el d\xcc\x81a de descanso de los trabajadores que aparecen en el archivo Zlink. Los cambios se aplican a este reporte. Si presionas \u00abGuardar y aplicar\u00bb, quedan guardados permanentemente en la base de datos.")
 
         turnos = (ss.res or {}).get("turnos", [])
         trabajadores = {}
@@ -605,60 +605,49 @@ def pagina_procesar():
                 ss.exc_descanso = {}  # {pid: {fecha_str: "laboral"|"descanso"}}
 
             # --- Forzar días laborales (quitar descanso en fechas específicas) ---
-            st.markdown("**⚡ Forzar días laborales (quitar descanso en fechas específicas)**")
-            st.caption("Úsalo cuando un trabajador cambia su día de descanso: marca la fecha como LABORAL para que se cuente como día trabajado aunque sea su día de descanso habitual.")
+            st.markdown("**\u27a1\ufe0f Forzar días laborales (quitar descanso en fechas específicas)**")
+            st.caption("Úsalo cuando un trabajador cambia su d\xcc\x81a de descanso: marca la fecha como LABORAL para que se cuente como d\xcc\x81a trabajado aunque sea su d\xcc\x81a de descanso habitual. Puedes seleccionar varias combinaciones de trabajador+fecha de una vez.")
 
-            # Inicializar trabajadores_filtrados antes de usarlo en el selectbox
-            trabajadores_filtrados = trabajadores.copy()
+            # Construir lista de todas las combinaciones trabajador+fecha disponibles
+            todas_combinaciones = []
+            for pid, info in trabajadores.items():
+                fechas_pid = sorted({t["entrada"].date().isoformat() for t in turnos if t["id"] == pid})
+                for f in fechas_pid:
+                    todas_combinaciones.append(f"{pid} - {info['nombre']} - {f}")
 
-            # Selector de trabajador para forzar días laborales
-            pid_forzar = st.selectbox(
-                "Trabajador",
-                options=list(trabajadores_filtrados.keys()),
-                format_func=lambda pid: f"{pid} - {trabajadores_filtrados[pid]['nombre']}",
-                key="forzar_trabajador",
-                label_visibility="collapsed",
+            # Obtener ya forzadas globalmente
+            ya_forzadas = []
+            for pid, fechas in ss.exc_descanso.items():
+                for f, tipo in fechas.items():
+                    if tipo == "laboral":
+                        nombre = trabajadores.get(pid, {}).get("nombre", pid)
+                        ya_forzadas.append(f"{pid} - {nombre} - {f}")
+
+            seleccionadas = st.multiselect(
+                "Seleccionar trabajador(s) y fecha(s) a forzar como LABORAL",
+                options=todas_combinaciones,
+                default=ya_forzadas,
+                key="forzar_multiples",
+                help="Selecciona múltiples combinaciones de trabajador y fecha",
             )
 
-            if pid_forzar:
-                # Obtener fechas de este trabajador en el reporte
-                fechas_pid = sorted({t["entrada"].date().isoformat() for t in turnos if t["id"] == pid_forzar})
-                # Obtener fechas ya marcadas como excepciones laborales
-                exc_actuales = ss.exc_descanso.get(pid_forzar, {})
-                fechas_laborales_forzadas = [f for f, t in exc_actuales.items() if t == "laboral"]
+            col_f1, col_f2 = st.columns([3, 1])
+            if col_f1.button("\U0001f4be Guardar seleccionados", key="btn_forzar_multiples"):
+                nuevo_exc = {}
+                for sel in seleccionadas:
+                    partes = sel.split(" - ")
+                    pid = partes[0]
+                    fecha = partes[-1]
+                    nuevo_exc.setdefault(pid, {})[fecha] = "laboral"
+                ss.exc_descanso = nuevo_exc
+                st.rerun()
 
-                if fechas_pid:
-                    fecha_forzar = st.multiselect(
-                        "Fechas a forzar como LABORAL (quitar descanso)",
-                        options=fechas_pid,
-                        default=fechas_laborales_forzadas,
-                        key="forzar_fechas",
-                    )
+            if col_f2.button("\U0001f5d1\ufe0f Limpiar todo", key="btn_limpiar_multiples"):
+                ss.exc_descanso = {}
+                st.rerun()
 
-                    col_forzar1, col_forzar2 = st.columns([3, 1])
-                    if col_forzar1.button("💾 Guardar forzados", key="btn_forzar_laboral"):
-                        # Actualizar excepciones
-                        if pid_forzar not in ss.exc_descanso:
-                            ss.exc_descanso[pid_forzar] = {}
-                        for f in fecha_forzar:
-                            ss.exc_descanso[pid_forzar][f] = "laboral"
-                        # Remover fechas que ya no están seleccionadas (solo las de tipo laboral)
-                        for f in list(exc_actuales.keys()):
-                            if f not in fecha_forzar and f in fechas_pid and exc_actuales[f] == "laboral":
-                                del ss.exc_descanso[pid_forzar][f]
-                        st.rerun()
-
-                    if col_forzar2.button("🗑️ Limpiar forzados", key="btn_limpiar_forzar"):
-                        if pid_forzar in ss.exc_descanso:
-                            ss.exc_descanso[pid_forzar] = {f: t for f, t in exc_actuales.items() if t != "laboral"}
-                            if not ss.exc_descanso[pid_forzar]:
-                                del ss.exc_descanso[pid_forzar]
-                        st.rerun()
-
-                    if fechas_laborales_forzadas:
-                        st.info(f"✅ Fechas forzadas como laborales: {', '.join(sorted(fechas_laborales_forzadas))}")
-
-            st.divider()
+            if ya_forzadas:
+                st.info(f"\u2705 Fechas ya forzadas como laborales: {', '.join(sorted(ya_forzadas))}")
             areas_rep = sorted({t.get("area", "") for t in turnos if t.get("area")})
             col_f1, col_f2 = st.columns([2, 3])
             with col_f1:
