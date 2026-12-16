@@ -65,7 +65,9 @@ def _crear_tablas(conn):
                     penalizacion BOOLEAN NOT NULL DEFAULT FALSE,
                     tolerancia_min INTEGER NOT NULL DEFAULT 0,
                     descuento_min INTEGER NOT NULL DEFAULT 0,
-                    desc_comida_min INTEGER NOT NULL DEFAULT 0
+                    desc_comida_min INTEGER NOT NULL DEFAULT 0,
+                    tol_entrada_min INTEGER NOT NULL DEFAULT 0,
+                    tol_salida_min INTEGER NOT NULL DEFAULT 0
                 );
             """)
             cur.execute("""
@@ -168,6 +170,8 @@ def obtener_config_completa():
                     "tolerancia_min": int(a["tolerancia_min"]),
                     "descuento_min": int(a["descuento_min"]),
                     "desc_comida_min": int(a.get("desc_comida_min", 0) or 0),
+                    "tol_entrada_min": int(a.get("tol_entrada_min", 0) or 0),
+                    "tol_salida_min": int(a.get("tol_salida_min", 0) or 0),
                 }
 
             cur.execute("SELECT * FROM personal")
@@ -228,8 +232,8 @@ def guardar_area(nombre, reglas):
             with conn.cursor() as cur:
                 cur.execute(
                     """INSERT INTO areas
-                       (nombre, base_diurna, base_mixta, base_nocturna, redondeo, redondeo_dir, penalizacion, tolerancia_min, descuento_min, desc_comida_min)
-                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                       (nombre, base_diurna, base_mixta, base_nocturna, redondeo, redondeo_dir, penalizacion, tolerancia_min, descuento_min, desc_comida_min, tol_entrada_min, tol_salida_min)
+                       VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                        ON CONFLICT (nombre) DO UPDATE SET
                          base_diurna = EXCLUDED.base_diurna,
                          base_mixta = EXCLUDED.base_mixta,
@@ -239,12 +243,15 @@ def guardar_area(nombre, reglas):
                          penalizacion = EXCLUDED.penalizacion,
                          tolerancia_min = EXCLUDED.tolerancia_min,
                          descuento_min = EXCLUDED.descuento_min,
-                         desc_comida_min = EXCLUDED.desc_comida_min""",
+                         desc_comida_min = EXCLUDED.desc_comida_min,
+                         tol_entrada_min = EXCLUDED.tol_entrada_min,
+                         tol_salida_min = EXCLUDED.tol_salida_min""",
                     (nombre, reglas.get("base_diurna", "08:00"), reglas.get("base_mixta", "07:00"),
                      reglas.get("base_nocturna", "06:00"), reglas.get("redondeo", "exacto"),
                      reglas.get("redondeo_dir", "cercano"), bool(reglas.get("penalizacion")),
                      int(reglas.get("tolerancia_min", 0)), int(reglas.get("descuento_min", 60)),
-                     int(reglas.get("desc_comida_min", 0))),
+                     int(reglas.get("desc_comida_min", 0)),
+                     int(reglas.get("tol_entrada_min", 0)), int(reglas.get("tol_salida_min", 0))),
                 )
     finally:
         conn.close()
@@ -584,13 +591,14 @@ def guardar_config_completa(cfg):
                 for nombre, reglas in cfg.get("areas", {}).items():
                     cur.execute(
                         """INSERT INTO areas
-                           (nombre, base_diurna, base_mixta, base_nocturna, redondeo, redondeo_dir, penalizacion, tolerancia_min, descuento_min, desc_comida_min)
-                           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                           (nombre, base_diurna, base_mixta, base_nocturna, redondeo, redondeo_dir, penalizacion, tolerancia_min, descuento_min, desc_comida_min, tol_entrada_min, tol_salida_min)
+                           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
                         (nombre, reglas.get("base_diurna", "08:00"), reglas.get("base_mixta", "07:00"),
                          reglas.get("base_nocturna", "06:00"), reglas.get("redondeo", "exacto"),
                          reglas.get("redondeo_dir", "cercano"), bool(reglas.get("penalizacion")),
                          int(reglas.get("tolerancia_min", 0)), int(reglas.get("descuento_min", 60)),
-                         int(reglas.get("desc_comida_min", 0))),
+                         int(reglas.get("desc_comida_min", 0)),
+                         int(reglas.get("tol_entrada_min", 0)), int(reglas.get("tol_salida_min", 0))),
                     )
 
                 for pid, p in cfg.get("personal", {}).items():
@@ -736,6 +744,48 @@ def obtener_audit_log(limite: int = 100):
             (limite,),
         )
         return cur.fetchall()
+    finally:
+        conn.close()
+
+
+# ---------------------------------------------------------------------------
+# TOLERANCIA DE ENTRADA Y SALIDA
+# ---------------------------------------------------------------------------
+def obtener_tolerancia():
+    """Obtiene los minutos de tolerancia de entrada y salida desde config_general.
+
+    Devuelve un dict: {"entrada": int, "salida": int}
+    Valores por defecto: 15 min cada uno.
+    """
+    conn = get_connection()
+    try:
+        cur = _dict_cursor(conn)
+        cur.execute("SELECT clave, valor FROM config_general WHERE clave IN (%s, %s)", ("tolerancia_entrada_min", "tolerancia_salida_min"))
+        filas = {f["clave"]: f["valor"] for f in cur.fetchall()}
+        return {
+            "entrada": int(filas.get("tolerancia_entrada_min", 15) or 15),
+            "salida": int(filas.get("tolerancia_salida_min", 15) or 15),
+        }
+    finally:
+        conn.close()
+
+
+def guardar_tolerancia(entrada_min: int, salida_min: int):
+    """Guarda los minutos de tolerancia en config_general."""
+    conn = get_connection()
+    try:
+        with conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "INSERT INTO config_general (clave, valor) VALUES (%s, %s) "
+                    "ON CONFLICT (clave) DO UPDATE SET valor = EXCLUDED.valor",
+                    ("tolerancia_entrada_min", str(int(entrada_min))),
+                )
+                cur.execute(
+                    "INSERT INTO config_general (clave, valor) VALUES (%s, %s) "
+                    "ON CONFLICT (clave) DO UPDATE SET valor = EXCLUDED.valor",
+                    ("tolerancia_salida_min", str(int(salida_min))),
+                )
     finally:
         conn.close()
 

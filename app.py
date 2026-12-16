@@ -1120,6 +1120,13 @@ def pagina_reglas_area():
                               disabled=not pen, help="0 = cualquier minuto tarde se penaliza.")
         desc = c2.number_input("Descuento (minutos)", 0, 480, int(r["descuento_min"]), step=15,
                                disabled=not pen, help="60 = una hora.")
+        st.divider()
+        st.subheader("⏱️ Tolerancia de entrada y salida (solo esta área)")
+        c3, c4 = st.columns(2)
+        tol_ent = c3.number_input("Tolerancia entrada (min antes del turno)", 0, 120, int(r.get("tol_entrada_min", 0)), step=5,
+                                  help="Si entra hasta X min antes del inicio del turno, se trata como si entró a la hora oficial (no cuenta temprano).")
+        tol_sal = c4.number_input("Tolerancia salida (min después del turno)", 0, 120, int(r.get("tol_salida_min", 0)), step=5,
+                                  help="Si sale hasta X min después del fin del turno, se trata como si salió a la hora de fin (no cuenta como extra).")
         st.caption("La hora oficial se detecta sola: es la hora en punto de la ventana en que cae la entrada "
                    "(ej.: entrar 06:02 → 2 min tarde respecto a las 06:00). El descuento sale de las horas normales.")
 
@@ -1131,7 +1138,8 @@ def pagina_reglas_area():
                 cfg["areas"][sel] = {
                     "base_diurna": bd.strip(), "base_mixta": bm.strip(), "base_nocturna": bn.strip(),
                     "redondeo": modo, "redondeo_dir": direccion, "penalizacion": bool(pen),
-                    "tolerancia_min": int(tol), "descuento_min": int(desc)}
+                    "tolerancia_min": int(tol), "descuento_min": int(desc),
+                    "tol_entrada_min": int(tol_ent), "tol_salida_min": int(tol_sal)}
                 guardar()
                 database.registrar_movimiento(ss.usuario, "EDITAR_AREA", f"Editó reglas del área '{sel}'")
                 ss.res = None
@@ -1164,6 +1172,20 @@ def pagina_generales():
         antes = c1.number_input("Margen ANTES de la hora oficial (min)", 0, 59, int(g["margen_antes"]))
         despues = c2.number_input("Margen DESPUÉS de la hora oficial (min)", 0, 59, int(g["margen_despues"]))
         st.markdown("**Horarios oficiales** (la jornada se define solo por la hora de entrada)")
+
+        st.divider()
+        st.subheader("⏱️ Tolerancia de entrada y salida")
+        col_t1, col_t2 = st.columns(2)
+        tol_entrada = col_t1.number_input(
+            "Tolerancia entrada (min antes del turno)",
+            0, 120, int(database.obtener_tolerancia()["entrada"]), step=5,
+            help="Si el trabajador entra hasta X minutos ANTES del inicio del turno, se trata como si entró exactamente a la hora del turno (no cuenta temprano)."
+        )
+        tol_salida = col_t2.number_input(
+            "Tolerancia salida (min después del turno)",
+            0, 120, int(database.obtener_tolerancia()["salida"]), step=5,
+            help="Si el trabajador sale hasta X minutos DESPUÉS del fin del turno, se trata como si salió exactamente a la hora de fin (no cuenta como extra)."
+        )
         df = pd.DataFrame([{"Turno": t.get("detalle", t["nombre"]), "Jornada": t["nombre"],
                             "Primera hora oficial": t["inicio"], "Última hora oficial": t["fin"]}
                            for t in g["turnos"]])
@@ -1197,8 +1219,9 @@ def pagina_generales():
                     g["turnos"][k]["fin"] = r["Última hora oficial"].strip()
                 g.update({"margen_antes": int(antes), "margen_despues": int(despues),
                           "max_horas_turno": int(mh), "minutos_duplicada": int(md)})
+                database.guardar_tolerancia(tol_entrada, tol_salida)
                 guardar()
-                database.registrar_movimiento(ss.usuario, "EDITAR_REGLAS_GENERALES", "Editó reglas generales y márgenes de tolerancia")
+                database.registrar_movimiento(ss.usuario, "EDITAR_REGLAS_GENERALES", "Editó reglas generales, márgenes y tolerancia de entrada/salida")
                 ss.res = None
                 ss.excel = None
                 st.success("Reglas generales guardadas.")

@@ -16,6 +16,8 @@ from datetime import datetime, date, time, timedelta
 
 from openpyxl import Workbook, load_workbook
 from openpyxl.formatting.rule import FormulaRule
+
+from database import obtener_tolerancia
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
@@ -36,6 +38,8 @@ REGLAS_AREA_DEFECTO = {
     "penalizacion": False,      # descontar por llegar tarde
     "tolerancia_min": 0,        # minutos de gracia (0 = cualquier minuto tarde)
     "descuento_min": 60,        # minutos que se descuentan por tardanza
+    "tol_entrada_min": 0,       # min tolerados ANTES del inicio del turno (se normaliza a la hora oficial)
+    "tol_salida_min": 0,        # min tolerados DESPUÉS del fin del turno (se normaliza a la hora de fin)
 }
 
 CONFIG_DEFECTO = {
@@ -495,11 +499,39 @@ def calcular(registros, cfg):
             d_fecha = ent.date()
             tipo_dia, desc_dia = clasificar_dia(d_fecha, pid, cfg, sede, fechas_trabajadas)
 
-            e_min = ent.hour * 60 + ent.minute
-            nombre_j, detalle_j, ref, tarde, fuera = detectar_jornada(e_min, cfg)
+            e_min_real = ent.hour * 60 + ent.minute
+            nombre_j, detalle_j, ref, tarde, fuera = detectar_jornada(e_min_real, cfg)
             base_val = hhmm_a_min(reglas.get("base_" + nombre_j.lower(), "08:00"))
             base = base_val if base_val and base_val > 0 else 480  # 08:00 por defecto si está mal o vacío
-            total_real = int((sal - ent).total_seconds() // 60)
+
+            # --- Tolerancia de entrada por área ---
+            # Si entró dentro de los X minutos ANTES del turno, se normaliza a la hora oficial del turno
+            tol_entrada_area = int(reglas.get("tol_entrada_min", 0))
+            e_min_efectivo = e_min_real
+            if ref is not None and tol_entrada_area > 0 and e_min_real <= ref:
+                diff_antes = ref - e_min_real  # minutos antes del inicio oficial
+                if 0 < diff_antes <= tol_entrada_area:
+                    e_min_efectivo = ref
+                    tarde = 0  # dentro de tolerancia, no cuenta como tarde ni descuento
+
+            # --- Fin oficial del turno (hora oficial + duración base del turno) ---
+            fin_turno_min = ref + base if ref is not None else e_min_real + base
+
+            # --- Minutos de salida (ajustar si es al día siguiente) ---
+            s_min_real = sal.hour * 60 + sal.minute
+            if sal.date() > ent.date():
+                s_min_real += 1440  # salió al día siguiente
+
+            # --- Tolerancia de salida por área ---
+            # Si salió dentro de los X minutos DESPUÉS del fin del turno, se normaliza a la hora de fin
+            tol_salida_area = int(reglas.get("tol_salida_min", 0))
+            s_min_efectivo = s_min_real
+            if tol_salida_area > 0 and s_min_real >= fin_turno_min:
+                diff_despues = s_min_real - fin_turno_min
+                if 0 <= diff_despues <= tol_salida_area:
+                    s_min_efectivo = fin_turno_min
+
+            total_real = s_min_efectivo - e_min_efectivo
             # Descuento de comida (si el área lo tiene configurado)
             desc_comida = int(reglas.get("desc_comida_min", 0))
             notas = []
