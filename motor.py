@@ -505,14 +505,22 @@ def calcular(registros, cfg):
             base = base_val if base_val and base_val > 0 else 480  # 08:00 por defecto si está mal o vacío
 
             # --- Tolerancia de entrada por área ---
-            # Si entró dentro de los X minutos ANTES del turno, se normaliza a la hora oficial del turno
             tol_entrada_area = int(reglas.get("tol_entrada_min", 0))
             e_min_efectivo = e_min_real
-            if ref is not None and tol_entrada_area > 0 and e_min_real <= ref:
-                diff_antes = ref - e_min_real  # minutos antes del inicio oficial
-                if 0 < diff_antes <= tol_entrada_area:
-                    e_min_efectivo = ref
-                    tarde = 0  # dentro de tolerancia, no cuenta como tarde ni descuento
+            if ref is not None and tol_entrada_area > 0:
+                if e_min_real <= ref:
+                    # Entró temprano o exactamente a la hora oficial
+                    diff_antes = ref - e_min_real
+                    if 0 < diff_antes <= tol_entrada_area:
+                        e_min_efectivo = ref
+                        tarde = 0  # dentro de tolerancia, no cuenta como tarde ni descuento
+                else:
+                    # Entró tarde después de la hora oficial
+                    diff_despues = e_min_real - ref
+                    if 0 < diff_despues <= tol_entrada_area:
+                        # Se normaliza a la siguiente hora oficial (ref + 60 min)
+                        e_min_efectivo = ref + 60
+                        tarde = 0  # dentro de tolerancia, no cuenta como tarde ni descuento
 
             # --- Fin oficial del turno (hora oficial + duración base del turno) ---
             fin_turno_min = ref + base if ref is not None else e_min_real + base
