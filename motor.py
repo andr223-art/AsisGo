@@ -698,12 +698,14 @@ def tabla_resumen(res):
     acum = {}
     for pid, p in res["personas"].items():
         acum[pid] = {"Área": p["area"], "ID": pid, "Trabajador": p["nombre"], "Sede (Zlink)": p["sede"],
-                     "n": 0, "tot": 0, "nor": 0, "ext": 0, "ext_esp": 0, "ext_diurna": 0, "ext_mixta": 0, "ext_nocturna": 0, "desc": 0}
+                     "n": 0, "tot": 0, "nor": 0, "ext": 0, "ext_esp": 0, "ext_diurna": 0, "ext_mixta": 0, "ext_nocturna": 0,
+                     "turnos_diurnos": 0, "turnos_mixtos": 0, "turnos_nocturnos": 0, "desc": 0}
     for t in res["turnos"]:
         pid = t["id"]
         if pid not in acum:
             acum[pid] = {"Área": t.get("area", SIN_AREA), "ID": pid, "Trabajador": t.get("nombre", pid), "Sede (Zlink)": t.get("sede", ""),
-                         "n": 0, "tot": 0, "nor": 0, "ext": 0, "ext_esp": 0, "ext_diurna": 0, "ext_mixta": 0, "ext_nocturna": 0, "desc": 0}
+                         "n": 0, "tot": 0, "nor": 0, "ext": 0, "ext_esp": 0, "ext_diurna": 0, "ext_mixta": 0, "ext_nocturna": 0,
+                         "turnos_diurnos": 0, "turnos_mixtos": 0, "turnos_nocturnos": 0, "desc": 0}
         a = acum[pid]
         a["n"] += 1
         a["tot"] += t["total_contado"]
@@ -711,7 +713,15 @@ def tabla_resumen(res):
         a["ext"] += t["extras"]
         a["ext_esp"] += t.get("extras_especiales", 0)
         a["desc"] += t["descuento"]
-        
+
+        jornada = t.get("jornada", "")
+        if jornada == "Diurna":
+            a["turnos_diurnos"] += 1
+        elif jornada == "Mixta":
+            a["turnos_mixtos"] += 1
+        elif jornada == "Nocturna":
+            a["turnos_nocturnos"] += 1
+
         jornada = t.get("jornada", "")
         extras = t.get("extras", 0)
         if extras > 0:
@@ -727,7 +737,8 @@ def tabla_resumen(res):
                                                  a["Trabajador"].lower()))
     return [{
         "Área": a["Área"], "ID": a["ID"], "Trabajador": a["Trabajador"], "Sede (Zlink)": a["Sede (Zlink)"],
-        "Turnos completos": a["n"], "Total trabajado": min_a_hhmm(a["tot"]),
+        "Turnos completos": a["n"], "Turnos diurnos": a["turnos_diurnos"], "Turnos mixtos": a["turnos_mixtos"],
+        "Turnos nocturnos": a["turnos_nocturnos"], "Total trabajado": min_a_hhmm(a["tot"]),
         "Horas normales": min_a_hhmm(a["nor"]), "Horas extras": min_a_hhmm(a["ext"]),
         "Horas extras diurnas": min_a_hhmm(a["ext_diurna"]),
         "Horas extras mixtas": min_a_hhmm(a["ext_mixta"]),

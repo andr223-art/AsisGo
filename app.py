@@ -330,6 +330,8 @@ if ss.usuario is None:
                 if rol is not None:
                     ss.usuario = usuario_input
                     ss.rol = rol
+                    # Registrar movimiento de login
+                    database.registrar_movimiento(usuario_input, "LOGIN", "Usuario inició sesión")
                     # Seguridad: si la cuenta aún usa la contraseña de fábrica, obligar a cambiarla
                     ss.forzar_cambio_password = database.usuario_usa_password_default(usuario_input)
                     st.rerun()
@@ -396,10 +398,12 @@ if ss.usuario is not None and ss.forzar_cambio_password:
                     st.error("Las contraseñas no coinciden.")
                 else:
                     database.resetear_password(ss.usuario, nueva1)
+                    database.registrar_movimiento(ss.usuario, "CAMBIO_PASSWORD", f"Usuario cambió su propia contraseña")
                     ss.forzar_cambio_password = False
                     st.toast("✅ Contraseña actualizada correctamente", icon="✅")
                     st.rerun()
             if _b2.button("🚪 Cerrar sesión", use_container_width=True):
+                database.registrar_movimiento(ss.usuario, "LOGOUT", "Usuario cerró sesión")
                 ss.usuario = None
                 ss.rol = None
                 ss.forzar_cambio_password = False
@@ -409,6 +413,7 @@ if ss.usuario is not None and ss.forzar_cambio_password:
 
 def guardar():
     database.guardar_config_completa(ss.cfg)
+    database.registrar_movimiento(ss.usuario, "GUARDAR_CONFIG", "Guardó configuración completa del sistema")
 
 
 def regenerar_descargas(res, cfg):
@@ -437,7 +442,7 @@ with st.sidebar:
     st.caption(f"Usuario: {ss.usuario} ({ss.rol})")
     if ss.rol == "admin":
         PAGINAS = ["📥 Procesar reporte", "👥 Personal y áreas", "🧩 Reglas por área", "⚙️ Reglas generales", "👤 Usuarios",
-                   "📊 Resumen gráfico", "📜 Historial de reportes"]
+                   "📊 Resumen gráfico", "📜 Historial de reportes", "📜 Historial de movimientos"]
     else:
         PAGINAS = ["📥 Procesar reporte", "📊 Resumen gráfico"]
     pagina = st.radio("Menú", PAGINAS, label_visibility="collapsed")
@@ -565,6 +570,7 @@ def pagina_procesar():
                     ss.res.get("periodo", ""),
                     estadisticas,
                 )
+                database.registrar_movimiento(ss.usuario, "PROCESAR_REPORTE", f"Procesó reporte '{nombre_archivo}' - período: {ss.res.get('periodo', '')}")
             barra.empty()
             st.toast("✅ Reporte procesado correctamente", icon="✅")
         except Exception as e:
@@ -598,7 +604,61 @@ def pagina_procesar():
             if "exc_descanso" not in ss:
                 ss.exc_descanso = {}  # {pid: {fecha_str: "laboral"|"descanso"}}
 
-            # --- Filtros ---
+            # --- Forzar días laborales (quitar descanso en fechas específicas) ---
+            st.markdown("**⚡ Forzar días laborales (quitar descanso en fechas específicas)**")
+            st.caption("Úsalo cuando un trabajador cambia su día de descanso: marca la fecha como LABORAL para que se cuente como día trabajado aunque sea su día de descanso habitual.")
+
+            # Inicializar trabajadores_filtrados antes de usarlo en el selectbox
+            trabajadores_filtrados = trabajadores.copy()
+
+            # Selector de trabajador para forzar días laborales
+            pid_forzar = st.selectbox(
+                "Trabajador",
+                options=list(trabajadores_filtrados.keys()),
+                format_func=lambda pid: f"{pid} - {trabajadores_filtrados[pid]['nombre']}",
+                key="forzar_trabajador",
+                label_visibility="collapsed",
+            )
+
+            if pid_forzar:
+                # Obtener fechas de este trabajador en el reporte
+                fechas_pid = sorted({t["entrada"].date().isoformat() for t in turnos if t["id"] == pid_forzar})
+                # Obtener fechas ya marcadas como excepciones laborales
+                exc_actuales = ss.exc_descanso.get(pid_forzar, {})
+                fechas_laborales_forzadas = [f for f, t in exc_actuales.items() if t == "laboral"]
+
+                if fechas_pid:
+                    fecha_forzar = st.multiselect(
+                        "Fechas a forzar como LABORAL (quitar descanso)",
+                        options=fechas_pid,
+                        default=fechas_laborales_forzadas,
+                        key="forzar_fechas",
+                    )
+
+                    col_forzar1, col_forzar2 = st.columns([3, 1])
+                    if col_forzar1.button("💾 Guardar forzados", key="btn_forzar_laboral"):
+                        # Actualizar excepciones
+                        if pid_forzar not in ss.exc_descanso:
+                            ss.exc_descanso[pid_forzar] = {}
+                        for f in fecha_forzar:
+                            ss.exc_descanso[pid_forzar][f] = "laboral"
+                        # Remover fechas que ya no están seleccionadas (solo las de tipo laboral)
+                        for f in list(exc_actuales.keys()):
+                            if f not in fecha_forzar and f in fechas_pid and exc_actuales[f] == "laboral":
+                                del ss.exc_descanso[pid_forzar][f]
+                        st.rerun()
+
+                    if col_forzar2.button("🗑️ Limpiar forzados", key="btn_limpiar_forzar"):
+                        if pid_forzar in ss.exc_descanso:
+                            ss.exc_descanso[pid_forzar] = {f: t for f, t in exc_actuales.items() if t != "laboral"}
+                            if not ss.exc_descanso[pid_forzar]:
+                                del ss.exc_descanso[pid_forzar]
+                        st.rerun()
+
+                    if fechas_laborales_forzadas:
+                        st.info(f"✅ Fechas forzadas como laborales: {', '.join(sorted(fechas_laborales_forzadas))}")
+
+            st.divider()
             areas_rep = sorted({t.get("area", "") for t in turnos if t.get("area")})
             col_f1, col_f2 = st.columns([2, 3])
             with col_f1:
@@ -708,6 +768,7 @@ def pagina_procesar():
                             cfg_ajustado["personal"][pid]["dia_descanso"] = nuevo_dia
                     # Guardar en BD
                     database.guardar_config_completa(cfg_ajustado)
+                    database.registrar_movimiento(ss.usuario, "AJUSTAR_DESCANSO", "Ajustó días de descanso y excepciones de trabajadores")
                     # Actualizar cfg en sesión
                     ss.cfg = cfg_ajustado
                     cfg = ss.cfg
@@ -896,6 +957,7 @@ def pagina_personal():
             if n and n not in cfg["areas"]:
                 cfg["areas"][n] = dict(motor.REGLAS_AREA_DEFECTO)
                 guardar()
+                database.registrar_movimiento(ss.usuario, "CREAR_AREA", f"Creó el área '{n}'")
                 st.rerun()
         st.markdown("".join(f'<span class="chip">{a}</span>' for a in cfg["areas"]), unsafe_allow_html=True)
 
@@ -922,6 +984,7 @@ def pagina_personal():
                     if p.get("area") == area_a_renombrar:
                         p["area"] = nn
                 guardar()
+                database.registrar_movimiento(ss.usuario, "RENOMBRAR_AREA", f"Renombró área '{area_a_renombrar}' a '{nn}'")
                 st.success(f"Área renombrada a «{nn}».")
                 st.rerun()
 
@@ -1123,6 +1186,7 @@ def pagina_reglas_area():
                     "redondeo": modo, "redondeo_dir": direccion, "penalizacion": bool(pen),
                     "tolerancia_min": int(tol), "descuento_min": int(desc)}
                 guardar()
+                database.registrar_movimiento(ss.usuario, "EDITAR_AREA", f"Editó reglas del área '{sel}'")
                 ss.res = None
                 ss.excel = None
                 st.success("Área guardada.")
@@ -1133,6 +1197,7 @@ def pagina_reglas_area():
                     g["area"] = motor.SIN_AREA
             del cfg["areas"][sel]
             guardar()
+            database.registrar_movimiento(ss.usuario, "ELIMINAR_AREA", f"Eliminó el área '{sel}'")
             ss.res = None
             ss.excel = None
             st.rerun()
@@ -1186,6 +1251,7 @@ def pagina_generales():
                 g.update({"margen_antes": int(antes), "margen_despues": int(despues),
                           "max_horas_turno": int(mh), "minutos_duplicada": int(md)})
                 guardar()
+                database.registrar_movimiento(ss.usuario, "EDITAR_REGLAS_GENERALES", "Editó reglas generales y márgenes de tolerancia")
                 ss.res = None
                 ss.excel = None
                 st.success("Reglas generales guardadas.")
@@ -1214,6 +1280,7 @@ def pagina_generales():
                     "sede": s_val
                 })
                 guardar()
+                database.registrar_movimiento(ss.usuario, "AGREGAR_FERIADO", f"Agregó feriado local '{desc_val}' para {f_fecha.strftime('%Y-%m-%d')}")
                 ss.res = None
                 ss.excel = None
                 st.success("Feriado local agregado.")
@@ -1239,6 +1306,7 @@ def pagina_generales():
             if st.button("🗑️ Eliminar feriado seleccionado", type="secondary"):
                 cfg["feriados_locales"].pop(idx_eliminar)
                 guardar()
+                database.registrar_movimiento(ss.usuario, "ELIMINAR_FERIADO", "Eliminó un feriado local")
                 ss.res = None
                 ss.excel = None
                 st.success("Feriado eliminado.")
@@ -1284,6 +1352,7 @@ def pagina_usuarios():
         else:
             try:
                 database.crear_usuario(nuevo_usuario, nueva_password, nuevo_rol)
+                database.registrar_movimiento(ss.usuario, "CREAR_USUARIO", f"Creó usuario '{nuevo_usuario}' con rol '{nuevo_rol}'")
                 st.success(f"Usuario '{nuevo_usuario}' creado con rol '{nuevo_rol}'.")
                 st.rerun()
             except Exception as e:
@@ -1312,6 +1381,7 @@ def pagina_usuarios():
                 st.warning("No puedes cambiar tu propio rol desde aquí.")
             else:
                 database.cambiar_rol(usuario_para_editar, nuevo_rol_select)
+                database.registrar_movimiento(ss.usuario, "CAMBIAR_ROL", f"Cambió rol de '{usuario_para_editar}' a '{nuevo_rol_select}'")
                 st.success(f"Rol de '{usuario_para_editar}' cambiado a '{nuevo_rol_select}'.")
                 st.rerun()
 
@@ -1332,6 +1402,7 @@ def pagina_usuarios():
             else:
                 try:
                     database.resetear_password(usuario_para_password, nueva_password_reset)
+                    database.registrar_movimiento(ss.usuario, "RESETEAR_PASSWORD", f"Resetear contraseña de '{usuario_para_password}'")
                     st.success(f"Contraseña de '{usuario_para_password}' actualizada.")
                     st.rerun()
                 except Exception as e:
@@ -1358,6 +1429,7 @@ def pagina_usuarios():
                 else:
                     try:
                         database.cambiar_nombre_usuario(usuario_para_renombrar, nuevo_nombre.strip())
+                        database.registrar_movimiento(ss.usuario, "RENOMBRAR_USUARIO", f"Renombró '{usuario_para_renombrar}' a '{nuevo_nombre.strip()}'")
                         st.success(f"Usuario '{usuario_para_renombrar}' renombrado a '{nuevo_nombre.strip()}'.")
                         st.rerun()
                     except Exception as e:
@@ -1383,8 +1455,9 @@ def pagina_usuarios():
                 options=[u["usuario"] for u in usuarios_eliminables],
                 key="usuario_eliminar"
             )
-            if st.button("🗑️ Eliminar usuario", type="secondary", use_container_width=True, key="btn_eliminar_usuario"):
+            if st.button("🗑️ Eliminar usuario", type="secondary", use_container_width=True, key="btn_eliminar usuario"):
                 database.eliminar_usuario(usuario_para_eliminar)
+                database.registrar_movimiento(ss.usuario, "ELIMINAR_USUARIO", f"Eliminó usuario '{usuario_para_eliminar}'")
                 st.success(f"Usuario '{usuario_para_eliminar}' eliminado.")
                 st.rerun()
         else:
@@ -1530,8 +1603,44 @@ def pagina_historial():
 
 
 # ----------------------------------------------------------------------------
+# PÁGINA: HISTORIAL DE MOVIMIENTOS (AUDITORÍA)
+# ----------------------------------------------------------------------------
+def pagina_auditoria():
+    if ss.rol != "admin":
+        st.error("🚫 Acceso denegado: esta función es solo para administradores.")
+        return
+    hero("📜 Historial de Movimientos",
+         "Registro de todas las acciones realizadas por los usuarios en el sistema.")
+
+    audit_log = database.obtener_audit_log(limite=200)
+    if not audit_log:
+        st.info("No hay movimientos registrados aún.")
+        return
+
+    df_audit = pd.DataFrame([{
+        "ID": r["id"],
+        "Usuario": r["usuario"],
+        "Acción": r["accion"],
+        "Detalle": r["detalle"] or "",
+        "Fecha y hora": r["fecha"],
+        "IP": r["ip"] or "",
+    } for r in audit_log])
+
+    st.dataframe(df_audit, hide_index=True, use_container_width=True)
+
+    st.divider()
+    st.markdown("### 🔍 Filtrar por usuario")
+    usuarios_audit = sorted(set(r["usuario"] for r in audit_log))
+    usuario_filtro = st.selectbox("Seleccionar usuario", ["Todos"] + usuarios_audit)
+    if usuario_filtro != "Todos":
+        df_filtrado = df_audit[df_audit["Usuario"] == usuario_filtro]
+        st.dataframe(df_filtrado, hide_index=True, use_container_width=True)
+
+
+# ----------------------------------------------------------------------------
 {"📥 Procesar reporte": pagina_procesar, "👥 Personal y áreas": pagina_personal,
  "🧩 Reglas por área": pagina_reglas_area, "⚙️ Reglas generales": pagina_generales,
  "👤 Usuarios": pagina_usuarios,
  "📊 Resumen gráfico": pagina_resumen_grafico,
- "📜 Historial de reportes": pagina_historial}[pagina]()
+ "📜 Historial de reportes": pagina_historial,
+ "📜 Historial de movimientos": pagina_auditoria}[pagina]()

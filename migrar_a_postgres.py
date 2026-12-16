@@ -115,6 +115,16 @@ def crear_tablas_postgres(conn):
                     total_incidencias INTEGER NOT NULL DEFAULT 0
                 );
             """)
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS audit_log (
+                    id SERIAL PRIMARY KEY,
+                    usuario TEXT NOT NULL,
+                    accion TEXT NOT NULL,
+                    detalle TEXT,
+                    fecha TEXT NOT NULL,
+                    ip TEXT
+                );
+            """)
     print("✅ Tablas creadas en PostgreSQL")
 
 def safe_get(row, key, default=0):

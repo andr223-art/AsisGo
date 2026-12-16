@@ -117,6 +117,16 @@ def _crear_tablas(conn):
                     total_incidencias INTEGER NOT NULL DEFAULT 0
                 );
             """)
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS audit_log (
+                    id SERIAL PRIMARY KEY,
+                    usuario TEXT NOT NULL,
+                    accion TEXT NOT NULL,
+                    detalle TEXT,
+                    fecha TEXT NOT NULL,
+                    ip TEXT
+                );
+            """)
 
 # ---------------------------------------------------------------------------
 # Lectura de configuración completa
@@ -574,12 +584,13 @@ def guardar_config_completa(cfg):
                 for nombre, reglas in cfg.get("areas", {}).items():
                     cur.execute(
                         """INSERT INTO areas
-                           (nombre, base_diurna, base_mixta, base_nocturna, redondeo, redondeo_dir, penalizacion, tolerancia_min, descuento_min)
-                           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)""",
+                           (nombre, base_diurna, base_mixta, base_nocturna, redondeo, redondeo_dir, penalizacion, tolerancia_min, descuento_min, desc_comida_min)
+                           VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)""",
                         (nombre, reglas.get("base_diurna", "08:00"), reglas.get("base_mixta", "07:00"),
                          reglas.get("base_nocturna", "06:00"), reglas.get("redondeo", "exacto"),
                          reglas.get("redondeo_dir", "cercano"), bool(reglas.get("penalizacion")),
-                         int(reglas.get("tolerancia_min", 0)), int(reglas.get("descuento_min", 60))),
+                         int(reglas.get("tolerancia_min", 0)), int(reglas.get("descuento_min", 60)),
+                         int(reglas.get("desc_comida_min", 0))),
                     )
 
                 for pid, p in cfg.get("personal", {}).items():
@@ -689,6 +700,42 @@ def eliminar_reporte_historial(reporte_id):
         with conn:
             with conn.cursor() as cur:
                 cur.execute("DELETE FROM reportes_procesados WHERE id = %s", (reporte_id,))
+    finally:
+        conn.close()
+
+
+# ---------------------------------------------------------------------------
+# AUDITORÍA / HISTORIAL DE MOVIMIENTOS
+# ---------------------------------------------------------------------------
+def registrar_movimiento(usuario: str, accion: str, detalle: str = None, ip: str = None):
+    """Registra una acción de usuario en el log de auditoría."""
+    from datetime import datetime
+    conn = get_connection()
+    try:
+        with conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """INSERT INTO audit_log (usuario, accion, detalle, fecha, ip)
+                       VALUES (%s, %s, %s, %s, %s)""",
+                    (usuario, accion, detalle, datetime.now().strftime("%Y-%m-%d %H:%M:%S"), ip),
+                )
+    finally:
+        conn.close()
+
+
+def obtener_audit_log(limite: int = 100):
+    """Devuelve el historial de movimientos (más recientes primero)."""
+    conn = get_connection()
+    try:
+        cur = _dict_cursor(conn)
+        cur.execute(
+            """SELECT id, usuario, accion, detalle, fecha, ip
+               FROM audit_log
+               ORDER BY fecha DESC
+               LIMIT %s""",
+            (limite,),
+        )
+        return cur.fetchall()
     finally:
         conn.close()
 
