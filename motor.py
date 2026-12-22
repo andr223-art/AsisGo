@@ -935,7 +935,7 @@ def generar_excel(res, cfg, solo_hoja=None):
                 continue
             n = len(pers_area)
             suma_turnos = sum(f["Turnos completos"] for f in pers_area)
-            suma_normales = sum(_mm(f["Horas normales"]) for f in pers_area)
+            suma_normales = 0
             suma_extras = sum(_mm(f["Horas extras"]) for f in pers_area)
             suma_desc = sum(_mm(f["Descuento tardanza"]) for f in pers_area)
 
@@ -1209,12 +1209,12 @@ def generar_pdf_resumen(res, cfg):
     pdf.set_auto_page_break(auto=True, margin=15)
     pdf.add_page()
 
-    col_widths = [26, 78, 17, 13, 19, 21, 20, 23, 19, 21, 18]   # = 275 mm
+    col_widths = [26, 78, 17, 13, 21, 20, 23, 19, 21, 18]   # = 256 mm
     if en_minutos:
-        headers = ["ID", "Trabajador", "Sede", "Turnos", "Min. Base", "Min. Diurnas", "Min. Mixtas",
+        headers = ["ID", "Trabajador", "Sede", "Turnos", "Min. Diurnas", "Min. Mixtas",
                    "Min. Nocturnas", "Min. Espec.", "Min. Extras", "Min. Desc."]
     else:
-        headers = ["ID", "Trabajador", "Sede", "Turnos", "Horas Base", "Ext. Diurnas", "Ext. Mixtas",
+        headers = ["ID", "Trabajador", "Sede", "Turnos", "Ext. Diurnas", "Ext. Mixtas",
                    "Ext. Nocturnas", "Ext. Espec.", "Total Extras", "Descuento"]
 
     def _fit(txt, ancho, margen=1.5):
@@ -1258,7 +1258,6 @@ def generar_pdf_resumen(res, cfg):
                 pdf.add_page()
                 _encabezado(area, n)
                 pdf.set_fill_color(242, 242, 242)
-            mm_nor = _mm(f["Horas normales"])
             mm_diur = _mm(f["Horas extras diurnas"])
             mm_mixta = _mm(f["Horas extras mixtas"])
             mm_noct = _mm(f["Horas extras nocturnas"])
@@ -1270,7 +1269,6 @@ def generar_pdf_resumen(res, cfg):
                 _fit(f["Trabajador"], col_widths[1]),
                 _fit(f["Sede (Zlink)"], col_widths[2]),
                 str(f["Turnos completos"]),
-                fmt(mm_nor),
                 fmt(mm_diur),
                 fmt(mm_mixta),
                 fmt(mm_noct),
@@ -1287,7 +1285,6 @@ def generar_pdf_resumen(res, cfg):
 
     # Total general
     tot_turnos = sum(f["Turnos completos"] for f in filas_res)
-    tot_normales = sum(_mm(f["Horas normales"]) for f in filas_res)
     tot_diur = sum(_mm(f["Horas extras diurnas"]) for f in filas_res)
     tot_mixta = sum(_mm(f["Horas extras mixtas"]) for f in filas_res)
     tot_noct = sum(_mm(f["Horas extras nocturnas"]) for f in filas_res)
@@ -1301,7 +1298,7 @@ def generar_pdf_resumen(res, cfg):
     pdf.cell(0, 8, "TOTAL GENERAL", new_x="LMARGIN", new_y="NEXT", align="C", fill=True)
     pdf.set_text_color(0, 0, 0)
     pdf.set_font("Helvetica", "", 8)
-    pdf.cell(0, 6, f"Turnos: {tot_turnos}   |   Base: {fmt(tot_normales)}   |   "
+    pdf.cell(0, 6, f"Turnos: {tot_turnos}   |   "
                    f"Ext. Diurnas: {fmt(tot_diur)}   |   Ext. Mixtas: {fmt(tot_mixta)}   |   "
                    f"Ext. Nocturnas: {fmt(tot_noct)}   |   Ext. Espec.: {fmt(tot_espec)}   |   "
                    f"Total Extras: {fmt(tot_extras)}   |   Descuento: {fmt(tot_desc)}",
