@@ -129,6 +129,19 @@ def _crear_tablas(conn):
                     ip TEXT
                 );
             """)
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS correcciones_horario (
+                    id SERIAL PRIMARY KEY,
+                    pid TEXT NOT NULL,
+                    fecha TEXT NOT NULL,
+                    entrada_corregida TEXT,
+                    salida_corregida TEXT,
+                    usuario TEXT NOT NULL,
+                    motivo TEXT,
+                    fecha_correccion TEXT NOT NULL,
+                    UNIQUE (pid, fecha)
+                );
+            """)
 
 # ---------------------------------------------------------------------------
 # Lectura de configuración completa
@@ -789,3 +802,78 @@ def guardar_tolerancia(entrada_min: int, salida_min: int):
     finally:
         conn.close()
 
+
+
+# ---------------------------------------------------------------------------
+# CORRECCIONES MANUALES DE HORARIO
+# ---------------------------------------------------------------------------
+def guardar_correccion_horario(pid: str, fecha, entrada_corregida=None, salida_corregida=None,
+                                usuario: str = "", motivo: str = None):
+    """Guarda o actualiza una corrección manual de horario para un trabajador en una fecha."""
+    from datetime import datetime
+    conn = get_connection()
+    try:
+        with conn:
+            with conn.cursor() as cur:
+                fecha_str = fecha.isoformat() if hasattr(fecha, "isoformat") else str(fecha)
+                ent_str = entrada_corregida.strftime("%H:%M") if entrada_corregida else None
+                sal_str = salida_corregida.strftime("%H:%M") if salida_corregida else None
+                cur.execute("""
+                    INSERT INTO correcciones_horario
+                        (pid, fecha, entrada_corregida, salida_corregida, usuario, motivo, fecha_correccion)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (pid, fecha) DO UPDATE SET
+                        entrada_corregida = EXCLUDED.entrada_corregida,
+                        salida_corregida = EXCLUDED.salida_corregida,
+                        usuario = EXCLUDED.usuario,
+                        motivo = EXCLUDED.motivo,
+                        fecha_correccion = EXCLUDED.fecha_correccion
+                """, (
+                    pid, fecha_str, ent_str, sal_str, usuario, motivo,
+                    datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                ))
+    finally:
+        conn.close()
+
+
+def obtener_correcciones_horario(limite: int = 100):
+    """Devuelve todas las correcciones de horario (más recientes primero)."""
+    conn = get_connection()
+    try:
+        cur = _dict_cursor(conn)
+        cur.execute("""
+            SELECT id, pid, fecha, entrada_corregida, salida_corregida, usuario, motivo, fecha_correccion
+            FROM correcciones_horario
+            ORDER BY fecha_correccion DESC
+            LIMIT %s
+        """, (limite,))
+        return cur.fetchall()
+    finally:
+        conn.close()
+
+
+def obtener_correccion_horario(pid: str, fecha):
+    """Devuelve la corrección de horario para un trabajador en una fecha específica, o None."""
+    conn = get_connection()
+    try:
+        cur = _dict_cursor(conn)
+        fecha_str = fecha.isoformat() if hasattr(fecha, "isoformat") else str(fecha)
+        cur.execute("""
+            SELECT id, pid, fecha, entrada_corregida, salida_corregida, usuario, motivo, fecha_correccion
+            FROM correcciones_horario
+            WHERE pid = %s AND fecha = %s
+        """, (pid, fecha_str))
+        return cur.fetchone()
+    finally:
+        conn.close()
+
+
+def eliminar_correccion_horario(correccion_id: int):
+    """Elimina una corrección de horario por su ID."""
+    conn = get_connection()
+    try:
+        with conn:
+            with conn.cursor() as cur:
+                cur.execute("DELETE FROM correcciones_horario WHERE id = %s", (correccion_id,))
+    finally:
+        conn.close()

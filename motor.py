@@ -441,12 +441,14 @@ def clasificar_dia(d_fecha, pid, cfg, sede, fechas_trabajadas=None):
 
 
 
-def calcular(registros, cfg):
+def calcular(registros, cfg, correcciones=None):
     """
     Une las marcaciones de cada trabajador y calcula turnos.
     Devuelve dict con: turnos, incidencias, personas, periodo, orden_areas
+    `correcciones`: dict {(pid, fecha_str): {"entrada": time, "salida": time}} con correcciones manuales.
     """
     cfg = completar_config(cfg)
+    correcciones = correcciones or {}
     g = cfg["general"]
     limite = timedelta(hours=float(g["max_horas_turno"]))
     dup = timedelta(minutes=int(g["minutos_duplicada"]))
@@ -497,6 +499,16 @@ def calcular(registros, cfg):
         fechas_trabajadas = {ent.date() for ent, sal in pares}
         for ent, sal in pares:
             d_fecha = ent.date()
+            # --- Aplicar corrección manual de horario si existe ---
+            clave_corr = (pid, d_fecha.isoformat())
+            if clave_corr in correcciones:
+                corr = correcciones[clave_corr]
+                if corr.get("entrada"):
+                    ent = datetime.combine(d_fecha, corr["entrada"])
+                if corr.get("salida"):
+                    sal = datetime.combine(d_fecha, corr["salida"])
+                    if sal < ent:
+                        sal += timedelta(days=1)
             tipo_dia, desc_dia = clasificar_dia(d_fecha, pid, cfg, sede, fechas_trabajadas)
 
             e_min_real = ent.hour * 60 + ent.minute
@@ -779,7 +791,7 @@ def tabla_resumen(res):
         "Área": a["Área"], "ID": a["ID"], "Trabajador": a["Trabajador"], "Sede (Zlink)": a["Sede (Zlink)"],
         "Turnos completos": a["n"], "Turnos diurnos": a["turnos_diurnos"], "Turnos mixtos": a["turnos_mixtos"],
         "Turnos nocturnos": a["turnos_nocturnos"], "Total trabajado": min_a_hhmm(a["tot"]),
-        "Horas normales": min_a_hhmm(a["nor"]), "Horas extras": min_a_hhmm(a["ext"]),
+        "Horas extras": min_a_hhmm(a["ext"]),
         "Horas extras diurnas": min_a_hhmm(a["ext_diurna"]),
         "Horas extras mixtas": min_a_hhmm(a["ext_mixta"]),
         "Horas extras nocturnas": min_a_hhmm(a["ext_nocturna"]),
@@ -937,7 +949,7 @@ def generar_excel(res, cfg, solo_hoja=None):
             fila += 1
 
             # Encabezados de columna
-            headers = ["ID", "Trabajador", "Sede", "Turnos", "Turnos Diurnos", "Turnos Mixtos", "Turnos Nocturnos", "Horas Normales",
+            headers = ["ID", "Trabajador", "Sede", "Turnos", "Turnos Diurnos", "Turnos Mixtos", "Turnos Nocturnos",
                        "Horas Extras Diurnas", "Minutos Diurnas", "Horas Extras Mixtas", "Minutos Mixtas", "Horas Extras Nocturnas", "Minutos Nocturnas", "Total Horas Extras", "Total Minutos Extras", "Descuento Tardanza"]
             for j, h in enumerate(headers, 1):
                 cell = ws.cell(row=fila, column=j, value=h)
@@ -962,7 +974,6 @@ def generar_excel(res, cfg, solo_hoja=None):
                     (f["Turnos diurnos"], "0"),
                     (f["Turnos mixtos"], "0"),
                     (f["Turnos nocturnos"], "0"),
-                    (_fr(_mm(f["Horas normales"])), DUR),
                     (_fr(mm_diurna), DUR),
                     (mm_diurna, "0"),
                     (_fr(mm_mixta), DUR),

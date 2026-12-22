@@ -748,7 +748,6 @@ def pagina_procesar():
             vista = resumen_df.groupby("Área").agg(
                 Trabajadores=("ID", "count"),
                 Turnos=("Turnos completos", "sum"),
-                Horas_Normales_Acumuladas=("Horas normales", lambda x: motor.min_a_hhmm(sum(motor.minutos_de(v) for v in x))),
                 Horas_Extras=("Horas extras", lambda x: motor.min_a_hhmm(sum(motor.minutos_de(v) for v in x))),
             ).reset_index()
             st.dataframe(vista, hide_index=True, use_container_width=True)
@@ -845,6 +844,69 @@ def pagina_procesar():
                               "🔎 Auditoría de marcaciones", "⚠️ Incidencias"])
     with t1:
         st.dataframe(filtra(pd.DataFrame(motor.tabla_detalle(res))), hide_index=True)
+
+    # --- Sección de corrección manual de horarios ---
+    st.divider()
+    st.markdown("### ✏️ Corregir horario de un turno (manual)")
+    st.caption("Solo para casos especiales (turnos partidos, nocturnos, etc.). La corrección se guarda en la base de datos y se recalcula automáticamente.")
+
+    if res and res.get("turnos"):
+        # Construir lista de turnos editables
+        opciones_corr = []
+        for t in res["turnos"]:
+            if t["entrada"] is not None:
+                label = f'{t["nombre"]} - {t["entrada"].strftime("%d/%m/%Y %H:%M")} a {t["salida"].strftime("%H:%M")} ({t["area"]})'
+                opciones_corr.append((label, t["id"], t["entrada"].date()))
+
+        if opciones_corr:
+            col_c1, col_c2, col_c3, col_c4 = st.columns([3, 2, 2, 2])
+            with col_c1:
+                sel_corr = st.selectbox("Seleccionar turno a corregir", [o[0] for o in opciones_corr], key="sel_corr_turno")
+
+            # Encontrar el turno seleccionado
+            turno_sel = None
+            for label, pid, fecha in opciones_corr:
+                if label == sel_corr:
+                    turno_sel = (pid, fecha)
+                    break
+
+            if turno_sel:
+                pid_sel, fecha_sel = turno_sel
+                # Buscar el turno actual
+                turno_actual = None
+                for t in res["turnos"]:
+                    if t["id"] == pid_sel and t["entrada"] and t["entrada"].date() == fecha_sel:
+                        turno_actual = t
+                        break
+
+                if turno_actual:
+                    ent_actual = turno_actual["entrada"].time()
+                    sal_actual = turno_actual["salida"].time()
+                    with col_c2:
+                        nueva_ent = st.time_input("Entrada", value=ent_actual, key="corr_ent")
+                    with col_c3:
+                        nueva_sal = st.time_input("Salida", value=sal_actual, key="corr_sal")
+                    with col_c4:
+                        motivo_corr = st.text_input("Motivo", key="corr_motivo", placeholder="Ej.: turno partido")
+
+                    if st.button("💾 Guardar corrección", key="btn_guardar_corr"):
+                        database.guardar_correccion_horario(
+                            pid_sel, fecha_sel, nueva_ent, nueva_sal,
+                            usuario=ss.usuario, motivo=motivo_corr
+                        )
+                        database.registrar_movimiento(ss.usuario, "CORREGIR_HORARIO", f"Corrigió horario de {pid_sel} el {fecha_sel}: {motivo_corr}")
+                        # Recalcular con correcciones
+                        correcciones_db = database.obtener_correcciones_horario(limite=1000)
+                        correcciones_dict = {}
+                        for c in correcciones_db:
+                            from datetime import datetime as _dt
+                            ent_t = _dt.strptime(c["entrada_corregida"], "%H:%M").time() if c["entrada_corregida"] else None
+                            sal_t = _dt.strptime(c["salida_corregida"], "%H:%M").time() if c["salida_corregida"] else None
+                            correcciones_dict[(c["pid"], c["fecha"])] = {"entrada": ent_t, "salida": sal_t}
+                        ss.res = motor.calcular(ss.registros, ss.cfg, correcciones_dict)
+                        regenerar_descargas(ss.res, ss.cfg)
+                        st.toast("✅ Corrección guardada y recalculado", icon="✅")
+                        st.rerun()
     with t2:
         st.dataframe(filtra(resumen_df), hide_index=True)
     with t3:
