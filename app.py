@@ -5,7 +5,7 @@ Procesador de asistencia ZKBio Zlink - Interfaz (Streamlit)
 Ejecutar:   streamlit run app.py      (o doble clic en INICIAR.bat)
 """
 
-from datetime import datetime, date
+from datetime import datetime, date, time
 import os
 import webbrowser
 
