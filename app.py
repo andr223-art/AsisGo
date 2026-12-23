@@ -553,7 +553,16 @@ def pagina_procesar():
             st.caption("Calculando jornadas, horas y auditoría…")
         try:
             with st.spinner("Procesando…"):
-                ss.res = motor.calcular(regs, cfg)
+                # Cargar correcciones manuales guardadas en Neon para respetarlas al reprocesar
+                correcciones_db = database.obtener_correcciones_horario(limite=1000)
+                correcciones_dict = {}
+                for c in correcciones_db:
+                    from datetime import datetime as _dt
+                    ent_t = _dt.strptime(c["entrada_corregida"], "%H:%M").time() if c["entrada_corregida"] else None
+                    sal_t = _dt.strptime(c["salida_corregida"], "%H:%M").time() if c["salida_corregida"] else None
+                    correcciones_dict[(c["pid"], c["fecha"])] = {"entrada": ent_t, "salida": sal_t}
+
+                ss.res = motor.calcular(regs, cfg, correcciones_dict)
                 regenerar_descargas(ss.res, cfg)
                 # Guardar en historial de reportes procesados
                 nombre_archivo = archivo.name if archivo is not None else "reporte_desconocido"
@@ -911,7 +920,7 @@ def pagina_procesar():
                                 ent_t = _dt.strptime(c["entrada_corregida"], "%H:%M").time() if c["entrada_corregida"] else None
                                 sal_t = _dt.strptime(c["salida_corregida"], "%H:%M").time() if c["salida_corregida"] else None
                                 correcciones_dict[(c["pid"], c["fecha"])] = {"entrada": ent_t, "salida": sal_t}
-                            ss.res = motor.calcular(ss.registros, ss.cfg, correcciones_dict)
+                            ss.res = motor.calcular(regs, ss.cfg, correcciones_dict)
                             regenerar_descargas(ss.res, ss.cfg)
                             st.toast("✅ Corrección guardada y recalculado", icon="✅")
                             st.rerun()
@@ -946,7 +955,7 @@ def pagina_procesar():
                     ent_t = _dt.strptime(c["entrada_corregida"], "%H:%M").time() if c["entrada_corregida"] else None
                     sal_t = _dt.strptime(c["salida_corregida"], "%H:%M").time() if c["salida_corregida"] else None
                     correcciones_dict[(c["pid"], c["fecha"])] = {"entrada": ent_t, "salida": sal_t}
-                ss.res = motor.calcular(ss.registros, ss.cfg, correcciones_dict)
+                ss.res = motor.calcular(regs, ss.cfg, correcciones_dict)
                 regenerar_descargas(ss.res, ss.cfg)
                 st.toast("✅ Entrada manual creada y recalculado", icon="✅")
                 st.rerun()
