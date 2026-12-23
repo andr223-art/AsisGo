@@ -617,7 +617,133 @@ def calcular(registros, cfg, correcciones=None):
                 "descuento": desc, "notas": "; ".join(notas), "tipo_dia": tipo_dia, "desc_dia": desc_dia,
             })
 
-        # --- marcaciones sueltas (incompletas)
+        # --- Agregar turnos manuales para correcciones que no tienen datos de Zlink ---
+    for (pid, fecha_str), corr in correcciones.items():
+        try:
+            fecha = datetime.strptime(fecha_str, "%Y-%m-%d").date()
+        except Exception:
+            continue
+        # Saltar si ya hay un turno de Zlink para este pid y fecha
+        ya_existe = any(
+            t["id"] == pid and t.get("entrada") is not None and t["entrada"].date() == fecha
+            for t in turnos
+        )
+        if ya_existe:
+            continue
+        if pid not in info:
+            continue
+        nombre, sede = info[pid]["nombre"], info[pid]["sede"]
+        reglas = reglas_efectivas(cfg, pid)
+        area = reglas["area"]
+
+        ent_t = corr.get("entrada")
+        sal_t = corr.get("salida")
+        if ent_t is None:
+            continue  # No se puede crear sin entrada
+
+        ent = datetime.combine(fecha, ent_t)
+        sal = None
+        if sal_t is not None:
+            sal = datetime.combine(fecha, sal_t)
+            if sal < ent:
+                sal += timedelta(days=1)
+
+        fechas_trabajadas_local = {fecha}
+        tipo_dia, desc_dia = clasificar_dia(fecha, pid, cfg, sede, fechas_trabajadas_local)
+
+        e_min_real = ent.hour * 60 + ent.minute
+        nombre_j, detalle_j, ref, tarde, fuera = detectar_jornada(e_min_real, cfg)
+        base_val = hhmm_a_min(reglas.get("base_" + nombre_j.lower(), "08:00"))
+        base = base_val if base_val and base_val > 0 else 480
+
+        # Tolerancia entrada por área
+        tol_entrada_area = int(reglas.get("tol_entrada_min", 0))
+        e_min_efectivo = e_min_real
+        if ref is not None and tol_entrada_area > 0:
+            if e_min_real <= ref:
+                diff_antes = ref - e_min_real
+                if 0 < diff_antes <= tol_entrada_area:
+                    e_min_efectivo = ref
+                    tarde = 0
+            else:
+                diff_despues = e_min_real - ref
+                if 0 < diff_despues <= tol_entrada_area:
+                    e_min_efectivo = ref + 60
+                    tarde = 0
+
+        fin_turno_min = ref + base if ref is not None else e_min_real + base
+
+        s_min_real = sal.hour * 60 + sal.minute if sal else e_min_real
+        if sal and sal.date() > ent.date():
+            s_min_real += 1440
+
+        tol_salida_area = int(reglas.get("tol_salida_min", 0))
+        s_min_efectivo = s_min_real
+        if tol_salida_area > 0 and sal and s_min_real >= fin_turno_min:
+            diff_despues = s_min_real - fin_turno_min
+            if 0 <= diff_despues <= tol_salida_area:
+                s_min_efectivo = fin_turno_min
+
+        total_real = s_min_efectivo - e_min_efectivo
+        desc_comida = int(reglas.get("desc_comida_min", 0))
+        notas = ["Entrada manual (sin marca en Zlink)"]
+        if desc_comida > 0 and total_real > 0:
+            desc_comida_aplicado = min(desc_comida, total_real)
+            total_real -= desc_comida_aplicado
+            notas.append(f"Descuento comida {desc_comida_aplicado} min")
+        contado = redondear(total_real, reglas["redondeo"], reglas["redondeo_dir"])
+
+        normales = 0
+        extras = 0
+        extras_especiales = 0
+        tipo_extra_str = ""
+
+        if tipo_dia in ("asueto", "feriado", "descanso"):
+            extras_especiales = contado
+            tipo_extra_str = f"Extra Especial ({desc_dia})"
+            notas.append(f"Día {desc_dia} trabajado (100% extra especial)")
+        elif tipo_dia == "asueto_medio_dia":
+            mediodia = datetime.combine(fecha, time(12, 0))
+            ref_sal = sal if sal else ent
+            if ref_sal <= mediodia:
+                normales = min(contado, base)
+            elif ent >= mediodia:
+                extras_especiales = contado
+                tipo_extra_str = "Extra Especial (Medio Día Asueto)"
+            else:
+                mins_manana = int((mediodia - ent).total_seconds() // 60)
+                mins_tarde = int((sal - mediodia).total_seconds() // 60) if sal else 0
+                normales = min(mins_manana, base)
+                extras_especiales = mins_tarde
+                tipo_extra_str = "Extra Especial (Medio Día Asueto)"
+        else:
+            normales = min(contado, base)
+            extras = max(0, contado - base)
+            if extras > 0:
+                tipo_extra_str = f"Extra {nombre_j}"
+
+        desc = 0
+        if tipo_dia == "laboral":
+            if reglas["penalizacion"] and tarde > int(reglas["tolerancia_min"]):
+                desc = min(int(reglas["descuento_min"]), normales)
+                normales -= desc
+                notas.append(f"Tardanza {tarde} min: -{min_a_hhmm(desc)}")
+            elif tarde > 0:
+                notas.append(f"Entró {tarde} min tarde")
+            if fuera:
+                notas.append("Entrada fuera de los rangos de jornada")
+
+        turnos.append({
+            "area": area, "id": pid, "nombre": nombre, "sede": sede,
+            "entrada": ent, "salida": sal, "jornada": nombre_j, "detalle_jornada": detalle_j,
+            "hora_oficial": min_a_hhmm(ref), "min_tarde": tarde,
+            "total_real": total_real, "total_contado": contado,
+            "normales": normales, "extras": extras, "extras_especiales": extras_especiales,
+            "tipo_extra": tipo_extra_str,
+            "descuento": desc, "notas": "; ".join(notas), "tipo_dia": tipo_dia, "desc_dia": desc_dia,
+        })
+
+    # --- marcaciones sueltas (incompletas)
         ent_min = [e.hour * 60 + e.minute for e, _ in pares]
         sal_min = [s.hour * 60 + s.minute for _, s in pares]
         for idx, m in sueltas:

@@ -851,62 +851,106 @@ def pagina_procesar():
     st.caption("Solo para casos especiales (turnos partidos, nocturnos, etc.). La corrección se guarda en la base de datos y se recalcula automáticamente.")
 
     if res and res.get("turnos"):
-        # Construir lista de turnos editables
-        opciones_corr = []
-        for t in res["turnos"]:
-            if t["entrada"] is not None:
-                label = f'{t["nombre"]} - {t["entrada"].strftime("%d/%m/%Y %H:%M")} a {t["salida"].strftime("%H:%M")} ({t["area"]})'
-                opciones_corr.append((label, t["id"], t["entrada"].date()))
+        modo_corr = st.radio(
+            "Modo de corrección",
+            ["Editar turno existente", "Crear entrada manual (día sin marca en Zlink)"],
+            horizontal=True,
+            key="modo_corr",
+        )
 
-        if opciones_corr:
-            col_c1, col_c2, col_c3, col_c4 = st.columns([3, 2, 2, 2])
-            with col_c1:
-                sel_corr = st.selectbox("Seleccionar turno a corregir", [o[0] for o in opciones_corr], key="sel_corr_turno")
+        if modo_corr == "Editar turno existente":
+            # Construir lista de turnos editables
+            opciones_corr = []
+            for t in res["turnos"]:
+                if t["entrada"] is not None:
+                    label = f'{t["nombre"]} - {t["entrada"].strftime("%d/%m/%Y %H:%M")} a {t["salida"].strftime("%H:%M")} ({t["area"]})'
+                    opciones_corr.append((label, t["id"], t["entrada"].date()))
 
-            # Encontrar el turno seleccionado
-            turno_sel = None
-            for label, pid, fecha in opciones_corr:
-                if label == sel_corr:
-                    turno_sel = (pid, fecha)
-                    break
+            if opciones_corr:
+                col_c1, col_c2, col_c3, col_c4 = st.columns([3, 2, 2, 2])
+                with col_c1:
+                    sel_corr = st.selectbox("Seleccionar turno a corregir", [o[0] for o in opciones_corr], key="sel_corr_turno")
 
-            if turno_sel:
-                pid_sel, fecha_sel = turno_sel
-                # Buscar el turno actual
-                turno_actual = None
-                for t in res["turnos"]:
-                    if t["id"] == pid_sel and t["entrada"] and t["entrada"].date() == fecha_sel:
-                        turno_actual = t
+                # Encontrar el turno seleccionado
+                turno_sel = None
+                for label, pid, fecha in opciones_corr:
+                    if label == sel_corr:
+                        turno_sel = (pid, fecha)
                         break
 
-                if turno_actual:
-                    ent_actual = turno_actual["entrada"].time()
-                    sal_actual = turno_actual["salida"].time()
-                    with col_c2:
-                        nueva_ent = st.time_input("Entrada", value=ent_actual, key="corr_ent")
-                    with col_c3:
-                        nueva_sal = st.time_input("Salida", value=sal_actual, key="corr_sal")
-                    with col_c4:
-                        motivo_corr = st.text_input("Motivo", key="corr_motivo", placeholder="Ej.: turno partido")
+                if turno_sel:
+                    pid_sel, fecha_sel = turno_sel
+                    # Buscar el turno actual
+                    turno_actual = None
+                    for t in res["turnos"]:
+                        if t["id"] == pid_sel and t["entrada"] and t["entrada"].date() == fecha_sel:
+                            turno_actual = t
+                            break
 
-                    if st.button("💾 Guardar corrección", key="btn_guardar_corr"):
-                        database.guardar_correccion_horario(
-                            pid_sel, fecha_sel, nueva_ent, nueva_sal,
-                            usuario=ss.usuario, motivo=motivo_corr
-                        )
-                        database.registrar_movimiento(ss.usuario, "CORREGIR_HORARIO", f"Corrigió horario de {pid_sel} el {fecha_sel}: {motivo_corr}")
-                        # Recalcular con correcciones
-                        correcciones_db = database.obtener_correcciones_horario(limite=1000)
-                        correcciones_dict = {}
-                        for c in correcciones_db:
-                            from datetime import datetime as _dt
-                            ent_t = _dt.strptime(c["entrada_corregida"], "%H:%M").time() if c["entrada_corregida"] else None
-                            sal_t = _dt.strptime(c["salida_corregida"], "%H:%M").time() if c["salida_corregida"] else None
-                            correcciones_dict[(c["pid"], c["fecha"])] = {"entrada": ent_t, "salida": sal_t}
-                        ss.res = motor.calcular(ss.registros, ss.cfg, correcciones_dict)
-                        regenerar_descargas(ss.res, ss.cfg)
-                        st.toast("✅ Corrección guardada y recalculado", icon="✅")
-                        st.rerun()
+                    if turno_actual:
+                        ent_actual = turno_actual["entrada"].time()
+                        sal_actual = turno_actual["salida"].time()
+                        with col_c2:
+                            nueva_ent = st.time_input("Entrada", value=ent_actual, key="corr_ent")
+                        with col_c3:
+                            nueva_sal = st.time_input("Salida", value=sal_actual, key="corr_sal")
+                        with col_c4:
+                            motivo_corr = st.text_input("Motivo", key="corr_motivo", placeholder="Ej.: turno partido")
+
+                        if st.button("💾 Guardar corrección", key="btn_guardar_corr"):
+                            database.guardar_correccion_horario(
+                                pid_sel, fecha_sel, nueva_ent, nueva_sal,
+                                usuario=ss.usuario, motivo=motivo_corr
+                            )
+                            database.registrar_movimiento(ss.usuario, "CORREGIR_HORARIO", f"Corrigió horario de {pid_sel} el {fecha_sel}: {motivo_corr}")
+                            # Recalcular con correcciones
+                            correcciones_db = database.obtener_correcciones_horario(limite=1000)
+                            correcciones_dict = {}
+                            for c in correcciones_db:
+                                from datetime import datetime as _dt
+                                ent_t = _dt.strptime(c["entrada_corregida"], "%H:%M").time() if c["entrada_corregida"] else None
+                                sal_t = _dt.strptime(c["salida_corregida"], "%H:%M").time() if c["salida_corregida"] else None
+                                correcciones_dict[(c["pid"], c["fecha"])] = {"entrada": ent_t, "salida": sal_t}
+                            ss.res = motor.calcular(ss.registros, ss.cfg, correcciones_dict)
+                            regenerar_descargas(ss.res, ss.cfg)
+                            st.toast("✅ Corrección guardada y recalculado", icon="✅")
+                            st.rerun()
+
+        else:
+            # Crear entrada manual para día sin marca en Zlink
+            st.caption("Usa esto cuando el trabajador sí trabajó ese día pero el biometrico no capturó la marca.")
+            col_m1, col_m2, col_m3, col_m4 = st.columns([2, 2, 2, 2])
+            with col_m1:
+                todos_pids = sorted(set(list(cfg["personal"].keys()) + list(res.get("personas", {}).keys())))
+                pid_opts = {pid: f"{cfg['personal'].get(pid, {}).get('nombre', pid)} ({pid})" for pid in todos_pids}
+                pid_sel_m = st.selectbox("Trabajador", options=list(pid_opts.keys()), format_func=lambda x: pid_opts[x], key="pid_manual")
+            with col_m2:
+                fecha_manual = st.date_input("Fecha", key="fecha_manual")
+            with col_m3:
+                ent_manual = st.time_input("Entrada", value=time(8, 0), key="ent_manual")
+            with col_m4:
+                sal_manual = st.time_input("Salida", value=time(17, 0), key="sal_manual")
+            motivo_manual = st.text_input("Motivo", key="motivo_manual", placeholder="Ej.: biometrico no capturo")
+
+            if st.button("💾 Crear entrada manual", key="btn_crear_manual"):
+                database.guardar_correccion_horario(
+                    pid_sel_m, fecha_manual, ent_manual, sal_manual,
+                    usuario=ss.usuario, motivo=motivo_manual
+                )
+                database.registrar_movimiento(ss.usuario, "CREAR_ENTRADA_MANUAL", f"Creó entrada manual para {pid_sel_m} el {fecha_manual}: {motivo_manual}")
+                # Recalcular con correcciones
+                correcciones_db = database.obtener_correcciones_horario(limite=1000)
+                correcciones_dict = {}
+                for c in correcciones_db:
+                    from datetime import datetime as _dt
+                    ent_t = _dt.strptime(c["entrada_corregida"], "%H:%M").time() if c["entrada_corregida"] else None
+                    sal_t = _dt.strptime(c["salida_corregida"], "%H:%M").time() if c["salida_corregida"] else None
+                    correcciones_dict[(c["pid"], c["fecha"])] = {"entrada": ent_t, "salida": sal_t}
+                ss.res = motor.calcular(ss.registros, ss.cfg, correcciones_dict)
+                regenerar_descargas(ss.res, ss.cfg)
+                st.toast("✅ Entrada manual creada y recalculado", icon="✅")
+                st.rerun()
+
     with t2:
         st.dataframe(filtra(resumen_df), hide_index=True)
     with t3:
