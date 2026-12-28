@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-MOTOR DE CÁÂLCULO - Procesador de asistencia ZKBio Zlink (Guatemala)
+MOTOR DE CÁLCULO - Procesador de asistencia ZKBio Zlink (Guatemala)
 
 No depende de ninguna interfaz: lo usa app.py (Streamlit) pero tambiÁÂ©n se
 puede importar desde otro script. Solo requiere openpyxl.
@@ -352,7 +352,7 @@ def detectar_jornada(entrada_min, cfg):
 
 
 # ----------------------------------------------------------------------------
-# REGLAS EFECTIVAS Y CÁÂLCULO DE HORAS
+# REGLAS EFECTIVAS Y CÁLCULO DE HORAS
 # ----------------------------------------------------------------------------
 def reglas_efectivas(cfg, pid):
     p = cfg["personal"].get(pid, {})
@@ -1079,7 +1079,7 @@ def generar_excel(res, cfg, solo_hoja=None):
     hacer_resumen = (solo_hoja is None) or (solo_hoja == "Resumen")
     hacer_detalle = (solo_hoja is None) or (solo_hoja == "Detalle")
 
-    # =============== HOJA 1: RESUMEN POR ÁÂREA ===============
+    # =============== HOJA 1: RESUMEN POR ÁREA ===============
     if hacer_resumen:
         ws = wb.active
         ws.title = "Resumen por Área"
@@ -1111,7 +1111,7 @@ def generar_excel(res, cfg, solo_hoja=None):
 
             # Encabezado de ÁÂ¡rea
             ws.merge_cells(start_row=fila, start_column=1, end_row=fila, end_column=8)
-            c = ws.cell(row=fila, column=1, value=f"ÁÂREA: {area}   ({n} trabajador(es))")
+            c = ws.cell(row=fila, column=1, value=f"ÁREA: {area}   ({n} trabajador(es))")
             c.font = Font(name=F, bold=True, color="FFFFFF", size=11)
             c.fill = GRIS_MEDIO
             c.alignment = Alignment(horizontal="left", vertical="center", indent=1)
@@ -1219,7 +1219,7 @@ def generar_excel(res, cfg, solo_hoja=None):
                 continue
             npers = len({t["id"] for t in ts})
             ws2.merge_cells(start_row=fila, start_column=1, end_row=fila, end_column=NC2)
-            c = ws2.cell(row=fila, column=1, value=f"ÁÂREA: {area}   ({npers} trabajador(es))")
+            c = ws2.cell(row=fila, column=1, value=f"ÁREA: {area}   ({npers} trabajador(es))")
             c.font = Font(name=F, bold=True, color="FFFFFF", size=11)
             c.fill = GRIS_MEDIO
             c.alignment = Alignment(horizontal="center", vertical="center")
@@ -1320,7 +1320,7 @@ def generar_excel(res, cfg, solo_hoja=None):
     wb.save(buf)
     return buf.getvalue()
 
-# PLANTILLA DE ASIGNACIÁâN DE PERSONAL -> ÁÂREA
+# PLANTILLA DE ASIGNACIÁâN DE PERSONAL -> ÁREA
 # ----------------------------------------------------------------------------
 def generar_pdf_resumen(res, cfg):
     """Genera un PDF con el resumen por ÁÂ¡rea y detalle diario."""
