@@ -221,9 +221,17 @@ def _a_fecha(v):
     return None
 
 
+def _buscar_columna(enc_norm, palabras_clave):
+    """Busca una columna cuyo encabezado normalizado contenga todas las palabras clave."""
+    for nombre_norm, idx_orig in enc_norm.items():
+        if all(pk in nombre_norm for pk in palabras_clave):
+            return idx_orig
+    return None
+
+
 def leer_zlink(fuente):
     """
-    Lee el reporte 'Primero y ÁÂºltimo' de Zlink.
+    Lee el reporte 'Primero y Último' de Zlink.
     `fuente` puede ser una ruta, bytes o un archivo subido.
     Devuelve lista de dicts: id, nombre, sede, fecha, primera, ultima.
     """
@@ -234,37 +242,67 @@ def leer_zlink(fuente):
     filas = list(ws.iter_rows(values_only=True))
     wb.close()
 
+    # Encontrar la fila de encabezados (buscar una celda que contenga 'id' y 'persona')
     idx = None
-    for i, f in enumerate(filas[:15]):
-        if f and any(isinstance(c, str) and c.strip() == "ID de persona" for c in f):
-            idx = i
+    for i, f in enumerate(filas[:20]):
+        if not f:
+            continue
+        for c in f:
+            if isinstance(c, str) and "id" in c.strip().lower() and "persona" in c.strip().lower():
+                idx = i
+                break
+        if idx is not None:
             break
+
     if idx is None:
-        raise ValueError("No se encontró la fila de encabezados ('ID de persona'). "
-                         "ÁÂ¿Es el reporte 'Primero y ÁÂºltimo' de Zlink?")
-    enc = {str(c).strip(): j for j, c in enumerate(filas[idx]) if c is not None}
-    faltan = [c for c in ("ID de persona", "Nombre de la persona", "Fecha",
-                          "Primera perforación", "ÁÅ¡ltima perforación") if c not in enc]
+        raise ValueError("No se encontró la fila de encabezados. "
+                         "¿Es el reporte 'Primero y Último' de Zlink?")
+
+    # Mapear encabezados normalizados -> índice original
+    enc_norm = {}
+    for j, c in enumerate(filas[idx]):
+        if c is not None:
+            enc_norm[_norm(str(c)).strip()] = j
+
+    # Buscar columnas por palabras clave (tolerante a encoding y tildes)
+    id_col = _buscar_columna(enc_norm, ["id", "persona"])
+    nom_col = _buscar_columna(enc_norm, ["nombre", "persona"])
+    fecha_col = _buscar_columna(enc_norm, ["fecha"])
+    primera_col = _buscar_columna(enc_norm, ["primera", "perfor"])
+    ultima_col = _buscar_columna(enc_norm, ["ultima", "perfor"])
+    depto_col = _buscar_columna(enc_norm, ["departamento"])
+
+    faltan = []
+    if id_col is None:
+        faltan.append("ID de persona")
+    if nom_col is None:
+        faltan.append("Nombre de la persona")
+    if fecha_col is None:
+        faltan.append("Fecha")
+    if primera_col is None:
+        faltan.append("Primera perforación")
+    if ultima_col is None:
+        faltan.append("Última perforación")
     if faltan:
         raise ValueError("Faltan columnas en el archivo: " + ", ".join(faltan))
 
     regs = []
     for f in filas[idx + 1:]:
-        if not f or f[enc["ID de persona"]] in (None, ""):
+        if not f or f[id_col] in (None, ""):
             continue
-        fecha = _a_fecha(f[enc["Fecha"]])
+        fecha = _a_fecha(f[fecha_col])
         if fecha is None:
             continue
         sede = ""
-        if "Departamento" in enc and f[enc["Departamento"]] is not None:
-            sede = str(f[enc["Departamento"]]).strip()
+        if depto_col is not None and f[depto_col] is not None:
+            sede = str(f[depto_col]).strip()
         regs.append({
-            "id": str(f[enc["ID de persona"]]).strip(),
-            "nombre": str(f[enc["Nombre de la persona"]] or "").strip(),
+            "id": str(f[id_col]).strip(),
+            "nombre": str(f[nom_col] or "").strip(),
             "sede": sede,
             "fecha": fecha,
-            "primera": _a_time(f[enc["Primera perforación"]]),
-            "ultima": _a_time(f[enc["ÁÅ¡ltima perforación"]]),
+            "primera": _a_time(f[primera_col]),
+            "ultima": _a_time(f[ultima_col]),
         })
     return regs
 
