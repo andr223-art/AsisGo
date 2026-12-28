@@ -2,7 +2,7 @@
 """
 MOTOR DE CÁLCULO - Procesador de asistencia ZKBio Zlink (Guatemala)
 
-No depende de ninguna interfaz: lo usa app.py (Streamlit) pero tambiÁÂ©n se
+No depende de ninguna interfaz: lo usa app.py (Streamlit) pero también se
 puede importar desde otro script. Solo requiere openpyxl.
 """
 
@@ -23,8 +23,8 @@ from openpyxl.utils import get_column_letter
 from openpyxl.worksheet.datavalidation import DataValidation
 
 SIN_AREA = "Sin asignar"
-DIAS = ["Lunes", "Martes", "MiÁÂ©rcoles", "Jueves", "Viernes", "SÁÂ¡bado", "Domingo"]
-DIAS_DESCANSO = ["Domingo", "SÁÂ¡bado", "Lunes", "Martes", "MiÁÂ©rcoles", "Jueves", "Viernes", "Rotativo"]
+DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
+DIAS_DESCANSO = ["Domingo", "Sábado", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Rotativo"]
 
 # ----------------------------------------------------------------------------
 # CONFIGURACIÁâN POR DEFECTO
@@ -70,7 +70,7 @@ CONFIG_DEFECTO = {
 
 ETQ_REDONDEO = {"exacto": "Minutaje exacto", "media_hora": "Bloques de media hora",
                 "hora": "Horas completas"}
-ETQ_PENAL = {"heredar": "Heredar", "si": "SÁÂ­", "no": "No"}
+ETQ_PENAL = {"heredar": "Heredar", "si": "Sí", "no": "No"}
 ETQ_RED_PERSONA = {"heredar": "Heredar", "exacto": "Exacto",
                    "media_hora": "Media hora", "hora": "Hora completa"}
 
@@ -83,7 +83,7 @@ def _inv(d):
 # UTILIDADES
 # ----------------------------------------------------------------------------
 def hhmm_a_min(s):
-    """'07:20' -> 440. Devuelve None si no es vÁÂ¡lido."""
+    """'07:20' -> 440. Devuelve None si no es válido."""
     try:
         h, m = str(s).strip().split(":")[:2]
         h, m = int(h), int(m)
@@ -95,13 +95,13 @@ def hhmm_a_min(s):
 
 
 def _mm(valor):
-    """Convierte 'HH:MM' a minutos, devolviendo 0 si estÁÂ¡ vacÁÂ­o o es invÁÂ¡lido."""
+    """Convierte 'HH:MM' a minutos, devolviendo 0 si está vacío o es inválido."""
     v = hhmm_a_min(valor)
     return v if v is not None else 0
 
 
 def minutos_de(valor):
-    """Versión pÁÂºblica de _mm: 'HH:MM' -> minutos (0 si estÁÂ¡ vacÁÂ­o o es invÁÂ¡lido).
+    """Versión pública de _mm: 'HH:MM' -> minutos (0 si está vacío o es inválido).
 
     Pensada para uso desde app.py o scripts externos.
     """
@@ -140,18 +140,18 @@ def calcular_pascua(anio):
 def obtener_festivos_guatemala(anio):
     """
     Devuelve un diccionario {date: {"descripcion": str, "tipo": "completo"|"medio_dia"}}
-    con los asuetos oficiales de Guatemala (Art. 127 Código de Trabajo) y medio dÁÂ­a (24 y 31 dic).
+    con los asuetos oficiales de Guatemala (Art. 127 Código de Trabajo) y medio día (24 y 31 dic).
     """
     festivos = {
-        date(anio, 1, 1): {"descripcion": "AÁÂ±o Nuevo", "tipo": "completo"},
-        date(anio, 5, 1): {"descripcion": "DÁÂ­a del Trabajo", "tipo": "completo"},
-        date(anio, 6, 30): {"descripcion": "DÁÂ­a del EjÁÂ©rcito", "tipo": "completo"},
-        date(anio, 9, 15): {"descripcion": "DÁÂ­a de la Independencia", "tipo": "completo"},
-        date(anio, 10, 20): {"descripcion": "DÁÂ­a de la Revolución", "tipo": "completo"},
-        date(anio, 11, 1): {"descripcion": "DÁÂ­a de Todos los Santos", "tipo": "completo"},
-        date(anio, 12, 24): {"descripcion": "Nochebuena (Medio dÁÂ­a)", "tipo": "medio_dia"},
+        date(anio, 1, 1): {"descripcion": "Año Nuevo", "tipo": "completo"},
+        date(anio, 5, 1): {"descripcion": "Día del Trabajo", "tipo": "completo"},
+        date(anio, 6, 30): {"descripcion": "Día del Ejército", "tipo": "completo"},
+        date(anio, 9, 15): {"descripcion": "Día de la Independencia", "tipo": "completo"},
+        date(anio, 10, 20): {"descripcion": "Día de la Revolución", "tipo": "completo"},
+        date(anio, 11, 1): {"descripcion": "Día de Todos los Santos", "tipo": "completo"},
+        date(anio, 12, 24): {"descripcion": "Nochebuena (Medio día)", "tipo": "medio_dia"},
         date(anio, 12, 25): {"descripcion": "Navidad", "tipo": "completo"},
-        date(anio, 12, 31): {"descripcion": "Fin de AÁÂ±o (Medio dÁÂ­a)", "tipo": "medio_dia"},
+        date(anio, 12, 31): {"descripcion": "Fin de Año (Medio día)", "tipo": "medio_dia"},
     }
     # Semana Santa (móviles)
     pascua = calcular_pascua(anio)
@@ -161,7 +161,7 @@ def obtener_festivos_guatemala(anio):
     
     festivos[jueves_santo] = {"descripcion": "Jueves Santo", "tipo": "completo"}
     festivos[viernes_santo] = {"descripcion": "Viernes Santo", "tipo": "completo"}
-    festivos[sabado_santo] = {"descripcion": "SÁÂ¡bado Santo", "tipo": "completo"}
+    festivos[sabado_santo] = {"descripcion": "Sábado Santo", "tipo": "completo"}
     return festivos
 
 
@@ -308,7 +308,7 @@ def leer_zlink(fuente):
 
 
 def personas_de(registros):
-    """id -> {nombre, sede} a partir de los registros leÁÂ­dos."""
+    """id -> {nombre, sede} a partir de los registros leídos."""
     p = {}
     for r in registros:
         p.setdefault(r["id"], {"nombre": r["nombre"], "sede": r["sede"]})
@@ -326,7 +326,7 @@ def _dif_firmada(m, ref):
 
 def detectar_jornada(entrada_min, cfg):
     """
-    SegÁÂºn la hora de ENTRADA (minutos desde 00:00) devuelve:
+    Según la hora de ENTRADA (minutos desde 00:00) devuelve:
         (nombre_jornada, detalle, hora_oficial_min, minutos_tarde, fuera_de_rango)
     La hora oficial es la hora en punto cuya ventana [-antes, +despues] contiene la entrada.
     """
@@ -384,7 +384,7 @@ def redondear(minutos, modo, direccion=None):
         # Bloques de hora completa
         if direccion == "abajo":
             return horas * 60
-        # cercano: 30 min o mÁÂ¡s sube a la hora siguiente
+        # cercano: 30 min o más sube a la hora siguiente
         return (horas + 1) * 60 if minutos_excedentes >= 30 else horas * 60
 
     # modo == "media_hora"
@@ -418,7 +418,7 @@ def _clasificar_huerfana(m, ent_min, sal_min):
     return "Solo entrada (probable)" if de <= ds else "Solo salida (probable)"
 
 
-NOMBRES_DIAS = ["Lunes", "Martes", "MiÁÂ©rcoles", "Jueves", "Viernes", "SÁÂ¡bado", "Domingo"]
+NOMBRES_DIAS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"]
 
 
 def clasificar_dia(d_fecha, pid, cfg, sede, fechas_trabajadas=None):
@@ -450,7 +450,7 @@ def clasificar_dia(d_fecha, pid, cfg, sede, fechas_trabajadas=None):
     if fecha_str in exc_pid:
         exc_tipo = exc_pid[fecha_str]
         if exc_tipo == "laboral":
-            return "laboral", "DÁÂ­a Laboral (Excepción forzada)"
+            return "laboral", "Día Laboral (Excepción forzada)"
         elif exc_tipo == "descanso":
             return "descanso", "Descanso (Excepción forzada)"
 
@@ -459,7 +459,7 @@ def clasificar_dia(d_fecha, pid, cfg, sede, fechas_trabajadas=None):
     nombre_dia_actual = NOMBRES_DIAS[d_fecha.weekday()]
 
     if dia_desc != "Rotativo" and dia_desc == nombre_dia_actual:
-        # Validar si el trabajador completó TODOS los dÁÂ­as hÁÂ¡biles de la semana (si faltó a 1, no aplica descanso extra especial)
+        # Validar si el trabajador completó TODOS los días hábiles de la semana (si faltó a 1, no aplica descanso extra especial)
         if fechas_trabajadas is not None:
             inicio_sem = d_fecha - timedelta(days=d_fecha.weekday())
             dias_en_sem = [inicio_sem + timedelta(days=i) for i in range(7)]
@@ -471,11 +471,11 @@ def clasificar_dia(d_fecha, pid, cfg, sede, fechas_trabajadas=None):
                 if dias_activos_esperados:
                     trabajó_todos = all(dh in fechas_trabajadas for dh in dias_activos_esperados)
                     if not trabajó_todos:
-                        return "laboral", "DÁÂ­a Laboral (Faltó en la semana, no cumple semana completa)"
+                        return "laboral", "Día Laboral (Faltó en la semana, no cumple semana completa)"
 
         return "descanso", f"Descanso ({dia_desc})"
 
-    return "laboral", "DÁÂ­a Laboral"
+    return "laboral", "Día Laboral"
 
 
 
@@ -522,7 +522,7 @@ def calcular(registros, cfg, correcciones=None):
             # Si hay una siguiente marcación, probamos si es salida
             if i + 1 < len(limpias):
                 sal = limpias[i + 1]
-                # Si la salida es antes que la entrada, es al dÁÂ­a siguiente
+                # Si la salida es antes que la entrada, es al día siguiente
                 if sal < ent:
                     sal += timedelta(days=1)
                 
@@ -552,9 +552,9 @@ def calcular(registros, cfg, correcciones=None):
             e_min_real = ent.hour * 60 + ent.minute
             nombre_j, detalle_j, ref, tarde, fuera = detectar_jornada(e_min_real, cfg)
             base_val = hhmm_a_min(reglas.get("base_" + nombre_j.lower(), "08:00"))
-            base = base_val if base_val and base_val > 0 else 480  # 08:00 por defecto si estÁÂ¡ mal o vacÁÂ­o
+            base = base_val if base_val and base_val > 0 else 480  # 08:00 por defecto si está mal o vacío
 
-            # --- Tolerancia de entrada por ÁÂ¡rea ---
+            # --- Tolerancia de entrada por área ---
             tol_entrada_area = int(reglas.get("tol_entrada_min", 0))
             e_min_efectivo = e_min_real
             if ref is not None and tol_entrada_area > 0:
@@ -565,7 +565,7 @@ def calcular(registros, cfg, correcciones=None):
                         e_min_efectivo = ref
                         tarde = 0  # dentro de tolerancia, no cuenta como tarde ni descuento
                 else:
-                    # Entró tarde despuÁÂ©s de la hora oficial
+                    # Entró tarde después de la hora oficial
                     diff_despues = e_min_real - ref
                     if 0 < diff_despues <= tol_entrada_area:
                         # Se normaliza a la siguiente hora oficial (ref + 60 min)
@@ -575,12 +575,12 @@ def calcular(registros, cfg, correcciones=None):
             # --- Fin oficial del turno (hora oficial + duración base del turno) ---
             fin_turno_min = ref + base if ref is not None else e_min_real + base
 
-            # --- Minutos de salida (ajustar si es al dÁÂ­a siguiente) ---
+            # --- Minutos de salida (ajustar si es al día siguiente) ---
             s_min_real = sal.hour * 60 + sal.minute
             if sal.date() > ent.date():
-                s_min_real += 1440  # salió al dÁÂ­a siguiente
+                s_min_real += 1440  # salió al día siguiente
 
-            # --- Tolerancia de salida por ÁÂ¡rea ---
+            # --- Tolerancia de salida por área ---
             # Si salió dentro de los X minutos DESPUÁâ°S del fin del turno, se normaliza a la hora de fin
             tol_salida_area = int(reglas.get("tol_salida_min", 0))
             s_min_efectivo = s_min_real
@@ -590,11 +590,11 @@ def calcular(registros, cfg, correcciones=None):
                     s_min_efectivo = fin_turno_min
 
             total_real = s_min_efectivo - e_min_efectivo
-            # Descuento de comida (si el ÁÂ¡rea lo tiene configurado)
+            # Descuento de comida (si el área lo tiene configurado)
             desc_comida = int(reglas.get("desc_comida_min", 0))
             notas = []
             if desc_comida > 0 and total_real > 0:
-                # Nunca descontar mÁÂ¡s de lo trabajado
+                # Nunca descontar más de lo trabajado
                 desc_comida_aplicado = min(desc_comida, total_real)
                 total_real -= desc_comida_aplicado
                 notas.append(f"Descuento comida {desc_comida_aplicado} min")
@@ -612,22 +612,22 @@ def calcular(registros, cfg, correcciones=None):
                 # 100% de las horas trabajadas van directo como horas extra especiales
                 extras_especiales = contado
                 tipo_extra_str = f"Extra Especial ({desc_dia})"
-                notas.append(f"DÁÂ­a {desc_dia} trabajado (100% extra especial)")
+                notas.append(f"Día {desc_dia} trabajado (100% extra especial)")
             elif tipo_dia == "asueto_medio_dia":
                 mediodia = datetime.combine(d_fecha, time(12, 0))
                 if sal <= mediodia:
                     normales = min(contado, base)
                 elif ent >= mediodia:
                     extras_especiales = contado
-                    tipo_extra_str = "Extra Especial (Medio DÁÂ­a Asueto)"
+                    tipo_extra_str = "Extra Especial (Medio Día Asueto)"
                 else:
                     mins_manana = int((mediodia - ent).total_seconds() // 60)
                     mins_tarde = int((sal - mediodia).total_seconds() // 60)
                     normales = min(mins_manana, base)
                     extras_especiales = mins_tarde
-                    tipo_extra_str = "Extra Especial (Medio DÁÂ­a Asueto)"
+                    tipo_extra_str = "Extra Especial (Medio Día Asueto)"
                 if extras_especiales > 0 and not tipo_extra_str:
-                    tipo_extra_str = "Extra Especial (Medio DÁÂ­a Asueto)"
+                    tipo_extra_str = "Extra Especial (Medio Día Asueto)"
             else:
                 normales = min(contado, base)
                 extras = max(0, contado - base)
@@ -694,7 +694,7 @@ def calcular(registros, cfg, correcciones=None):
         base_val = hhmm_a_min(reglas.get("base_" + nombre_j.lower(), "08:00"))
         base = base_val if base_val and base_val > 0 else 480
 
-        # Tolerancia entrada por ÁÂ¡rea
+        # Tolerancia entrada por área
         tol_entrada_area = int(reglas.get("tol_entrada_min", 0))
         e_min_efectivo = e_min_real
         if ref is not None and tol_entrada_area > 0:
@@ -739,7 +739,7 @@ def calcular(registros, cfg, correcciones=None):
         if tipo_dia in ("asueto", "feriado", "descanso"):
             extras_especiales = contado
             tipo_extra_str = f"Extra Especial ({desc_dia})"
-            notas.append(f"DÁÂ­a {desc_dia} trabajado (100% extra especial)")
+            notas.append(f"Día {desc_dia} trabajado (100% extra especial)")
         elif tipo_dia == "asueto_medio_dia":
             mediodia = datetime.combine(fecha, time(12, 0))
             ref_sal = sal if sal else ent
@@ -747,13 +747,13 @@ def calcular(registros, cfg, correcciones=None):
                 normales = min(contado, base)
             elif ent >= mediodia:
                 extras_especiales = contado
-                tipo_extra_str = "Extra Especial (Medio DÁÂ­a Asueto)"
+                tipo_extra_str = "Extra Especial (Medio Día Asueto)"
             else:
                 mins_manana = int((mediodia - ent).total_seconds() // 60)
                 mins_tarde = int((sal - mediodia).total_seconds() // 60) if sal else 0
                 normales = min(mins_manana, base)
                 extras_especiales = mins_tarde
-                tipo_extra_str = "Extra Especial (Medio DÁÂ­a Asueto)"
+                tipo_extra_str = "Extra Especial (Medio Día Asueto)"
         else:
             normales = min(contado, base)
             extras = max(0, contado - base)
@@ -786,11 +786,11 @@ def calcular(registros, cfg, correcciones=None):
         sal_min = [s.hour * 60 + s.minute for _, s in pares]
         for idx, m in sueltas:
             tipo = _clasificar_huerfana(m.hour * 60 + m.minute, ent_min, sal_min)
-            nota = "Sin pareja dentro del lÁÂ­mite de horas por turno"
+            nota = "Sin pareja dentro del límite de horas por turno"
             if idx == len(limpias) - 1 and m.date() == ultima_fecha:
-                nota = "ÁÅ¡ltima marcación del perÁÂ­odo: puede ser un turno en curso"
+                nota = "ÁÅ¡ltima marcación del período: puede ser un turno en curso"
             elif idx == 0 and m.date() == primera_fecha:
-                nota = "Primera marcación del perÁÂ­odo: puede ser salida de un turno anterior"
+                nota = "Primera marcación del período: puede ser salida de un turno anterior"
             incidencias.append({
                 "area": area, "id": pid, "nombre": nombre, "sede": sede,
                 "fecha": m.date(), "hora": m.time().replace(second=0),
@@ -810,7 +810,7 @@ def calcular(registros, cfg, correcciones=None):
         r = reglas_efectivas(cfg, pid)
         personas[pid] = {"nombre": d["nombre"], "sede": d["sede"], "area": r["area"]}
 
-    # Construir detalle diario completo (todos los dÁÂ­as del perÁÂ­odo para cada persona)
+    # Construir detalle diario completo (todos los días del período para cada persona)
     dias_periodo = []
     if primera_fecha and ultima_fecha:
         curr = primera_fecha
@@ -818,7 +818,7 @@ def calcular(registros, cfg, correcciones=None):
             dias_periodo.append(curr)
             curr += timedelta(days=1)
 
-    # Mapear turnos por (pid, fecha) Á¢â¬â permite mÁÂºltiples turnos por dÁÂ­a
+    # Mapear turnos por (pid, fecha) Á¢â¬â permite múltiples turnos por día
     turnos_map = defaultdict(list)
     for t in turnos:
         if t.get("entrada"):
@@ -835,11 +835,11 @@ def calcular(registros, cfg, correcciones=None):
         for d_fecha in dias_periodo:
             turnos_del_dia = turnos_map.get((pid, d_fecha), [])
             if turnos_del_dia:
-                # Uno o varios turnos trabajados ese dÁÂ­a
+                # Uno o varios turnos trabajados ese día
                 for turno in turnos_del_dia:
                     detalle_diario.append(turno)
             else:
-                # DÁÂ­a sin marcación (Descanso, Asueto, Feriado o Ausencia)
+                # Día sin marcación (Descanso, Asueto, Feriado o Ausencia)
                 tipo_dia, desc_dia = clasificar_dia(d_fecha, pid, cfg, sede, f_trab)
                 estado_str = "Ausencia"
                 if tipo_dia == "descanso":
@@ -855,7 +855,7 @@ def calcular(registros, cfg, correcciones=None):
                     "hora_oficial": "-", "min_tarde": 0,
                     "total_real": 0, "total_contado": 0,
                     "normales": 0, "extras": 0, "extras_especiales": 0,
-                    "tipo_extra": "", "descuento": 0, "notas": f"DÁÂ­a sin marcas: {estado_str}",
+                    "tipo_extra": "", "descuento": 0, "notas": f"Día sin marcas: {estado_str}",
                     "tipo_dia": tipo_dia, "desc_dia": desc_dia, "fecha_ficticia": datetime.combine(d_fecha, time(0, 0))
                 })
 
@@ -878,7 +878,7 @@ def calcular(registros, cfg, correcciones=None):
 def _sal_txt(t):
     s = t["salida"].strftime("%H:%M")
     dias = (t["salida"].date() - t["entrada"].date()).days
-    return s + (f" (+{dias} dÁÂ­a)" if dias else "")
+    return s + (f" (+{dias} día)" if dias else "")
 
 
 def tabla_detalle(res):
@@ -899,7 +899,7 @@ def tabla_detalle(res):
 
         filas.append({
             "Área": t["area"], "ID": t["id"], "Trabajador": t["nombre"], "Sede (Zlink)": t["sede"],
-            "Fecha": f_str, "DÁÂ­a": d_str,
+            "Fecha": f_str, "Día": d_str,
             "Entrada": ent_str, "Salida": sal_str,
             "Jornada": t["jornada"], "Total real": min_a_hhmm(t["total_real"]),
             "Total contado": min_a_hhmm(t["total_contado"]),
@@ -1109,7 +1109,7 @@ def generar_excel(res, cfg, solo_hoja=None):
             suma_extras = sum(_mm(f["Horas extras"]) for f in pers_area)
             suma_desc = sum(_mm(f["Descuento tardanza"]) for f in pers_area)
 
-            # Encabezado de ÁÂ¡rea
+            # Encabezado de área
             ws.merge_cells(start_row=fila, start_column=1, end_row=fila, end_column=8)
             c = ws.cell(row=fila, column=1, value=f"ÁREA: {area}   ({n} trabajador(es))")
             c.font = Font(name=F, bold=True, color="FFFFFF", size=11)
@@ -1155,7 +1155,7 @@ def generar_excel(res, cfg, solo_hoja=None):
                     _celda(ws, fila, j, v, fmt, izq=(j in (1, 2, 3)))
                 fila += 1
 
-            # Sin fila de subtotal por ÁÂ¡rea: solo una fila de separación
+            # Sin fila de subtotal por área: solo una fila de separación
             ws.row_dimensions[fila].height = 6
             fila += 1
 
@@ -1192,7 +1192,7 @@ def generar_excel(res, cfg, solo_hoja=None):
         _celda(ws, fila, 13, _fr(tot_global_desc), DUR, negrita=True, fill=GRIS_OSCURO)
         for j in range(1, NC1 + 1):
             ws.cell(row=fila, column=j).border = BORDE
-# tamaÁÂ±o de celdas resumen de turnos y horas por area
+# tamaño de celdas resumen de turnos y horas por area
         _anchos(ws, [16, 30, 20, 10, 12, 12, 12, 18, 22, 16, 22, 16, 24, 16, 20, 18, 20])
         _proteger_hoja(ws)
 
@@ -1207,7 +1207,7 @@ def generar_excel(res, cfg, solo_hoja=None):
         ws2["A1"].font = Font(name=F, bold=True, size=13)
 
         fila = 3
-        headers2 = ["Trabajador", "ID", "Fecha", "DÁÂ­a", "Entrada", "Salida", "Jornada",
+        headers2 = ["Trabajador", "ID", "Fecha", "Día", "Entrada", "Salida", "Jornada",
                     "Horas Normales",
                     "Horas Extras Diurnas", "Horas Extras Mixtas", "Horas Extras Nocturnas",
                     "Total Horas Extras", "Descuento Tardanza", "Notas"]
@@ -1309,10 +1309,10 @@ def generar_excel(res, cfg, solo_hoja=None):
                     _celda(ws2, fila, j, v, fmt, wrap=(j == NC2))
                 fila += 1
 
-            # Sin fila de subtotal por ÁÂ¡rea: solo una fila de separación
+            # Sin fila de subtotal por área: solo una fila de separación
             ws2.row_dimensions[fila].height = 6
             fila += 1
-#tamaÁÂ±os de celdas detalle diario
+#tamaños de celdas detalle diario
         _anchos(ws2, [30, 18, 12, 10, 10, 13, 12, 18, 20, 18, 20, 20, 20, 35])
         _proteger_hoja(ws2)
 
@@ -1323,7 +1323,7 @@ def generar_excel(res, cfg, solo_hoja=None):
 # PLANTILLA DE ASIGNACIÁâN DE PERSONAL -> ÁREA
 # ----------------------------------------------------------------------------
 def generar_pdf_resumen(res, cfg):
-    """Genera un PDF con el resumen por ÁÂ¡rea y detalle diario."""
+    """Genera un PDF con el resumen por área y detalle diario."""
     from fpdf import FPDF
 
     cfg = completar_config(cfg)
@@ -1398,7 +1398,7 @@ def generar_pdf_resumen(res, cfg):
         pdf.ln()
         pdf.set_font("Helvetica", "", 8)
 
-    # Resumen por ÁÂ¡rea
+    # Resumen por área
     for area in areas_presentes:
         pers_area = [f for f in filas_res if f["Área"] == area]
         if not pers_area:
@@ -1475,7 +1475,7 @@ def plantilla_personal(filas, cfg):
     wb = Workbook()
     ws = wb.active
     ws.title = "Personal"
-    _enc(ws, 1, ["ID", "Nombre", "Sede (Zlink)", "Área", "Penalización", "Redondeo", "DÁÂ­a Descanso"])
+    _enc(ws, 1, ["ID", "Nombre", "Sede (Zlink)", "Área", "Penalización", "Redondeo", "Día Descanso"])
     for i, f in enumerate(filas, 2):
         vals = [f["id"], f["nombre"], f["sede"], f.get("area") or SIN_AREA,
                 ETQ_PENAL.get(f.get("penalizacion", "heredar"), "Heredar"),
@@ -1491,7 +1491,7 @@ def plantilla_personal(filas, cfg):
     for i, d in enumerate(DIAS_DESCANSO, 1):
         lista.cell(row=i, column=2, value=d)
     dv_area = DataValidation(type="list", formula1=f"=Listas!$A$1:$A${len(areas)}", allow_blank=False)
-    dv_pen = DataValidation(type="list", formula1='"Heredar,SÁÂ­,No"', allow_blank=False)
+    dv_pen = DataValidation(type="list", formula1='"Heredar,Sí,No"', allow_blank=False)
     dv_red = DataValidation(type="list", formula1='"Heredar,Exacto,Media hora,Hora completa"',
                             allow_blank=False)
     dv_desc = DataValidation(type="list", formula1=f'=Listas!$B$1:$B${len(DIAS_DESCANSO)}', allow_blank=False)
