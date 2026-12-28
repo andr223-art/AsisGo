@@ -427,6 +427,18 @@ def clasificar_dia(d_fecha, pid, cfg, sede, fechas_trabajadas=None):
     tipo_dia: 'asueto', 'feriado', 'asueto_medio_dia', 'descanso', 'laboral'
     """
     festivos = obtener_festivos_guatemala(d_fecha.year)
+
+    # --- Excepciones de descanso por fecha (sobreescriben todo, incluso festivos) ---
+    exc = cfg.get("excepciones_descanso", {})
+    exc_pid = exc.get(pid, {})
+    fecha_str = d_fecha.isoformat()
+    if fecha_str in exc_pid:
+        exc_tipo = exc_pid[fecha_str]
+        if exc_tipo == "laboral":
+            return "laboral", "Día Laboral (Excepción forzada)"
+        elif exc_tipo == "descanso":
+            return "descanso", "Descanso (Excepción forzada)"
+
     if d_fecha in festivos:
         info_f = festivos[d_fecha]
         if info_f["tipo"] == "medio_dia":
@@ -442,17 +454,6 @@ def clasificar_dia(d_fecha, pid, cfg, sede, fechas_trabajadas=None):
                     return "feriado", fl.get("descripcion", "Feriado Local")
         except Exception:
             pass
-
-    # --- Excepciones de descanso por fecha (sobreescriben todo) ---
-    exc = cfg.get("excepciones_descanso", {})
-    exc_pid = exc.get(pid, {})
-    fecha_str = d_fecha.isoformat()
-    if fecha_str in exc_pid:
-        exc_tipo = exc_pid[fecha_str]
-        if exc_tipo == "laboral":
-            return "laboral", "Día Laboral (Excepción forzada)"
-        elif exc_tipo == "descanso":
-            return "descanso", "Descanso (Excepción forzada)"
 
     p_cfg = cfg["personal"].get(pid, {})
     dia_desc = p_cfg.get("dia_descanso", "Domingo")
