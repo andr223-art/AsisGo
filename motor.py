@@ -1111,8 +1111,8 @@ def generar_excel(res, cfg, solo_hoja=None):
             fila += 1
 
             # Encabezados de columna
-            headers = ["ID", "Trabajador", "Sede", "Turnos", "Turnos Diurnos", "Turnos Mixtos", "Turnos Nocturnos", "Turnos Descanso/Feriado",
-                       "Horas Extras Diurnas", "Horas Extras Mixtas", "Horas Extras Nocturnas", "Total Horas Extras", "Descuento Tardanza"]
+headers = ["ID", "Trabajador", "Sede", "Turnos", "Turnos Diurnos", "Turnos Mixtos", "Turnos Nocturnos", "Turnos Descanso/Feriado",
+                        "Horas Extras Diurnas", "Horas Extras Mixtas", "Horas Extras Nocturnas", "Total Horas Extras", "Horas Extras Asueto"]
             for j, h in enumerate(headers, 1):
                 cell = ws.cell(row=fila, column=j, value=h)
                 cell.font = Font(name=F, bold=True, color="FFFFFF", size=10)
@@ -1141,7 +1141,7 @@ def generar_excel(res, cfg, solo_hoja=None):
                     (_fr(mm_mixta), DUR),
                     (_fr(mm_noct), DUR),
                     (_fr(mm_total_ext), DUR),
-                    (_fr(_mm(f["Descuento tardanza"])), DUR),
+                    (_fr(_mm(f["Horas extras especiales"])), DUR),
                 ]
                 for j, (v, fmt) in enumerate(vals, 1):
                     _celda(ws, fila, j, v, fmt, izq=(j in (1, 2, 3)))
