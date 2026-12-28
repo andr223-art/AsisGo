@@ -1111,7 +1111,7 @@ def generar_excel(res, cfg, solo_hoja=None):
             fila += 1
 
             # Encabezados de columna
-headers = ["ID", "Trabajador", "Sede", "Turnos", "Turnos Diurnos", "Turnos Mixtos", "Turnos Nocturnos", "Turnos Descanso/Feriado",
+            headers = ["ID", "Trabajador", "Sede", "Turnos", "Turnos Diurnos", "Turnos Mixtos", "Turnos Nocturnos", "Turnos Descanso/Feriado",
                         "Horas Extras Diurnas", "Horas Extras Mixtas", "Horas Extras Nocturnas", "Total Horas Extras", "Horas Extras Asueto"]
             for j, h in enumerate(headers, 1):
                 cell = ws.cell(row=fila, column=j, value=h)
