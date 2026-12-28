@@ -609,7 +609,7 @@ def calcular(registros, cfg, correcciones=None):
             if reglas["redondeo"] != "exacto" and contado != total_real:
                 notas.append(f"Redondeo {min_a_hhmm(total_real)}→{min_a_hhmm(contado)}")
 
-            if tipo_dia in ("asueto", "feriado", "descanso"):
+            if tipo_dia in ("asueto", "feriado"):
                 # En asueto nocturno la jornada máxima normal es de 6h; el resto son extras de asueto
                 if nombre_j == "Nocturna":
                     normales = min(contado, 360)
@@ -624,6 +624,15 @@ def calcular(registros, cfg, correcciones=None):
                     extras_especiales = contado
                     tipo_extra_str = f"Extra Especial ({desc_dia})"
                     notas.append(f"Día {desc_dia} trabajado (100% extra especial)")
+            elif tipo_dia == "descanso":
+                # Descanso trabajado: jornada normal según área, exceso como extras de descanso
+                normales = min(contado, base)
+                extras = max(0, contado - base)
+                if extras > 0:
+                    tipo_extra_str = f"Extra {nombre_j} (Descanso)"
+                notas.append(f"Descanso trabajado: {min_a_hhmm(normales)}")
+                if extras > 0:
+                    notas.append(f"Extras de descanso: {min_a_hhmm(extras)}")
             elif tipo_dia == "asueto_medio_dia":
                 # Ley: solo 4 horas (240 min) son jornada normal; el resto son extras de asueto
                 normales = min(contado, 240)
@@ -739,7 +748,7 @@ def calcular(registros, cfg, correcciones=None):
         extras_especiales = 0
         tipo_extra_str = ""
 
-        if tipo_dia in ("asueto", "feriado", "descanso"):
+        if tipo_dia in ("asueto", "feriado"):
             # En asueto nocturno la jornada máxima normal es de 6h; el resto son extras de asueto
             if nombre_j == "Nocturna":
                 normales = min(contado, 360)
@@ -753,6 +762,15 @@ def calcular(registros, cfg, correcciones=None):
                 extras_especiales = contado
                 tipo_extra_str = f"Extra Especial ({desc_dia})"
                 notas.append(f"Día {desc_dia} trabajado (100% extra especial)")
+        elif tipo_dia == "descanso":
+            # Descanso trabajado: jornada normal según área, exceso como extras de descanso
+            normales = min(contado, base)
+            extras = max(0, contado - base)
+            if extras > 0:
+                tipo_extra_str = f"Extra {nombre_j} (Descanso)"
+            notas.append(f"Descanso trabajado: {min_a_hhmm(normales)}")
+            if extras > 0:
+                notas.append(f"Extras de descanso: {min_a_hhmm(extras)}")
         elif tipo_dia == "asueto_medio_dia":
             mediodia = datetime.combine(fecha, time(12, 0))
             ref_sal = sal if sal else ent
