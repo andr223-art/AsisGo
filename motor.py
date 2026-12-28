@@ -898,7 +898,7 @@ def tabla_detalle(res):
             sal_str = "-"
 
         filas.append({
-            "ÁÂrea": t["area"], "ID": t["id"], "Trabajador": t["nombre"], "Sede (Zlink)": t["sede"],
+            "Área": t["area"], "ID": t["id"], "Trabajador": t["nombre"], "Sede (Zlink)": t["sede"],
             "Fecha": f_str, "DÁÂ­a": d_str,
             "Entrada": ent_str, "Salida": sal_str,
             "Jornada": t["jornada"], "Total real": min_a_hhmm(t["total_real"]),
@@ -913,13 +913,13 @@ def tabla_detalle(res):
 def tabla_resumen(res):
     acum = {}
     for pid, p in res["personas"].items():
-        acum[pid] = {"ÁÂrea": p["area"], "ID": pid, "Trabajador": p["nombre"], "Sede (Zlink)": p["sede"],
+        acum[pid] = {"Área": p["area"], "ID": pid, "Trabajador": p["nombre"], "Sede (Zlink)": p["sede"],
                      "n": 0, "tot": 0, "nor": 0, "ext": 0, "ext_esp": 0, "ext_diurna": 0, "ext_mixta": 0, "ext_nocturna": 0,
                      "turnos_diurnos": 0, "turnos_mixtos": 0, "turnos_nocturnos": 0, "desc": 0, "tdf": 0}
     for t in res["turnos"]:
         pid = t["id"]
         if pid not in acum:
-            acum[pid] = {"ÁÂrea": t.get("area", SIN_AREA), "ID": pid, "Trabajador": t.get("nombre", pid), "Sede (Zlink)": t.get("sede", ""),
+            acum[pid] = {"Área": t.get("area", SIN_AREA), "ID": pid, "Trabajador": t.get("nombre", pid), "Sede (Zlink)": t.get("sede", ""),
                          "n": 0, "tot": 0, "nor": 0, "ext": 0, "ext_esp": 0, "ext_diurna": 0, "ext_mixta": 0, "ext_nocturna": 0,
                          "turnos_diurnos": 0, "turnos_mixtos": 0, "turnos_nocturnos": 0, "desc": 0, "tdf": 0}
         a = acum[pid]
@@ -954,10 +954,10 @@ def tabla_resumen(res):
                 a["ext_nocturna"] += extras
 
     orden = res["orden_areas"]
-    filas = sorted(acum.values(), key=lambda a: (orden.index(a["ÁÂrea"]) if a["ÁÂrea"] in orden else 99,
+    filas = sorted(acum.values(), key=lambda a: (orden.index(a["Área"]) if a["Área"] in orden else 99,
                                                  a["Trabajador"].lower()))
     return [{
-        "ÁÂrea": a["ÁÂrea"], "ID": a["ID"], "Trabajador": a["Trabajador"], "Sede (Zlink)": a["Sede (Zlink)"],
+        "Área": a["Área"], "ID": a["ID"], "Trabajador": a["Trabajador"], "Sede (Zlink)": a["Sede (Zlink)"],
         "Turnos completos": a["n"], "Turnos diurnos": a["turnos_diurnos"], "Turnos mixtos": a["turnos_mixtos"],
         "Turnos nocturnos": a["turnos_nocturnos"], "Turnos descanso/feriado": a["tdf"], "Total trabajado": min_a_hhmm(a["tot"]),
         "Horas extras": min_a_hhmm(a["ext"]),
@@ -985,18 +985,18 @@ def tabla_auditoria(res):
         inc = se[pid] + ss[pid] + ind[pid]
         tot = comp[pid] + inc
         filas.append({
-            "ÁÂrea": p["area"], "ID": pid, "Trabajador": p["nombre"], "Sede (Zlink)": p["sede"],
+            "Área": p["area"], "ID": pid, "Trabajador": p["nombre"], "Sede (Zlink)": p["sede"],
             "Turnos completos": comp[pid], "Solo entrada": se[pid], "Solo salida": ss[pid],
             "Indeterminadas": ind[pid], "% completo": round(100 * comp[pid] / tot, 1) if tot else 0.0,
             "Estado": "Á¢Åâ Completo" if inc == 0 else "Á¢Å¡Â  Con incidencias",
         })
-    filas.sort(key=lambda a: (orden.index(a["ÁÂrea"]) if a["ÁÂrea"] in orden else 99, a["Trabajador"].lower()))
+    filas.sort(key=lambda a: (orden.index(a["Área"]) if a["Área"] in orden else 99, a["Trabajador"].lower()))
     return filas
 
 
 def tabla_incidencias(res):
     return [{
-        "ÁÂrea": x["area"], "ID": x["id"], "Trabajador": x["nombre"], "Sede (Zlink)": x["sede"],
+        "Área": x["area"], "ID": x["id"], "Trabajador": x["nombre"], "Sede (Zlink)": x["sede"],
         "Fecha": x["fecha"].strftime("%d/%m/%Y"), "Hora": x["hora"].strftime("%H:%M"),
         "Tipo": x["tipo"], "Nota": x["nota"],
     } for x in res["incidencias"]]
@@ -1082,7 +1082,7 @@ def generar_excel(res, cfg, solo_hoja=None):
     # =============== HOJA 1: RESUMEN POR ÁÂREA ===============
     if hacer_resumen:
         ws = wb.active
-        ws.title = "Resumen por ÁÂrea"
+        ws.title = "Resumen por Área"
         ws["A1"] = "Resumen de Turnos y Horas por Area" + (f" - {periodo}" if periodo else "")
         ws["A1"].font = Font(name=F, bold=True, size=13)
 
@@ -1100,7 +1100,7 @@ def generar_excel(res, cfg, solo_hoja=None):
         tot_global_desc = 0
 
         for area in areas_presentes:
-            pers_area = [f for f in filas_res if f["ÁÂrea"] == area]
+            pers_area = [f for f in filas_res if f["Área"] == area]
             if not pers_area:
                 continue
             n = len(pers_area)
@@ -1198,7 +1198,7 @@ def generar_excel(res, cfg, solo_hoja=None):
 
     # =============== HOJA 2: DETALLE DIARIO ===============
     if hacer_detalle:
-        if wb.active.title == "Resumen por ÁÂrea":
+        if wb.active.title == "Resumen por Área":
             ws2 = wb.create_sheet("Detalle Diario")
         else:
             ws2 = wb.active
@@ -1400,7 +1400,7 @@ def generar_pdf_resumen(res, cfg):
 
     # Resumen por ÁÂ¡rea
     for area in areas_presentes:
-        pers_area = [f for f in filas_res if f["ÁÂrea"] == area]
+        pers_area = [f for f in filas_res if f["Área"] == area]
         if not pers_area:
             continue
         n = len(pers_area)
@@ -1475,7 +1475,7 @@ def plantilla_personal(filas, cfg):
     wb = Workbook()
     ws = wb.active
     ws.title = "Personal"
-    _enc(ws, 1, ["ID", "Nombre", "Sede (Zlink)", "ÁÂrea", "Penalización", "Redondeo", "DÁÂ­a Descanso"])
+    _enc(ws, 1, ["ID", "Nombre", "Sede (Zlink)", "Área", "Penalización", "Redondeo", "DÁÂ­a Descanso"])
     for i, f in enumerate(filas, 2):
         vals = [f["id"], f["nombre"], f["sede"], f.get("area") or SIN_AREA,
                 ETQ_PENAL.get(f.get("penalizacion", "heredar"), "Heredar"),
@@ -1506,7 +1506,7 @@ def plantilla_personal(filas, cfg):
 
 
 def leer_plantilla_personal(fuente):
-    """Lee la plantilla (o una lista con columnas ID y ÁÂrea). Devuelve {id: {...}}."""
+    """Lee la plantilla (o una lista con columnas ID y Área). Devuelve {id: {...}}."""
     if isinstance(fuente, (bytes, bytearray)):
         fuente = io.BytesIO(fuente)
     wb = load_workbook(fuente, data_only=True, read_only=True)
@@ -1517,7 +1517,7 @@ def leer_plantilla_personal(fuente):
         return {}
     enc = {_norm(c): j for j, c in enumerate(filas[0]) if c is not None}
     if "id" not in enc or "area" not in enc:
-        raise ValueError("La plantilla debe tener al menos las columnas 'ID' y 'ÁÂrea'.")
+        raise ValueError("La plantilla debe tener al menos las columnas 'ID' y 'Área'.")
     inv_pen = {_norm(v): k for k, v in ETQ_PENAL.items()}
     inv_red = {_norm(v): k for k, v in ETQ_RED_PERSONA.items()}
     out = {}
