@@ -606,7 +606,7 @@ def calcular(registros, cfg, correcciones=None):
             tipo_extra_str = ""
 
             if reglas["redondeo"] != "exacto" and contado != total_real:
-                notas.append(f"Redondeo {min_a_hhmm(total_real)}Á¢â â{min_a_hhmm(contado)}")
+                notas.append(f"Redondeo {min_a_hhmm(total_real)}→{min_a_hhmm(contado)}")
 
             if tipo_dia in ("asueto", "feriado", "descanso"):
                 # 100% de las horas trabajadas van directo como horas extra especiales
@@ -614,20 +614,12 @@ def calcular(registros, cfg, correcciones=None):
                 tipo_extra_str = f"Extra Especial ({desc_dia})"
                 notas.append(f"Día {desc_dia} trabajado (100% extra especial)")
             elif tipo_dia == "asueto_medio_dia":
-                mediodia = datetime.combine(d_fecha, time(12, 0))
-                if sal <= mediodia:
-                    normales = min(contado, base)
-                elif ent >= mediodia:
-                    extras_especiales = contado
-                    tipo_extra_str = "Extra Especial (Medio Día Asueto)"
-                else:
-                    mins_manana = int((mediodia - ent).total_seconds() // 60)
-                    mins_tarde = int((sal - mediodia).total_seconds() // 60)
-                    normales = min(mins_manana, base)
-                    extras_especiales = mins_tarde
-                    tipo_extra_str = "Extra Especial (Medio Día Asueto)"
-                if extras_especiales > 0 and not tipo_extra_str:
-                    tipo_extra_str = "Extra Especial (Medio Día Asueto)"
+                # Ley: solo 4 horas (240 min) son jornada normal; el resto son extras de asueto
+                normales = min(contado, 240)
+                extras_especiales = max(0, contado - 240)
+                tipo_extra_str = "Extra Especial (Medio Día Asueto)" if extras_especiales > 0 else ""
+                if extras_especiales > 0:
+                    notas.append(f"Extras de asueto: {min_a_hhmm(extras_especiales)}")
             else:
                 normales = min(contado, base)
                 extras = max(0, contado - base)
