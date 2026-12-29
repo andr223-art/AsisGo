@@ -989,7 +989,7 @@ def tabla_resumen(res):
                                                  a["Trabajador"].lower()))
     return [{
         "Área": a["Área"], "ID": a["ID"], "Trabajador": a["Trabajador"], "Sede (Zlink)": a["Sede (Zlink)"],
-        "Turnos completos": a["n"], "Turnos diurnos": a["turnos_diurnos"], "Turnos mixtos": a["turnos_mixtos"],
+        "Turnos completos": a["n"] - a["tdf"], "Turnos diurnos": a["turnos_diurnos"], "Turnos mixtos": a["turnos_mixtos"],
         "Turnos nocturnos": a["turnos_nocturnos"], "Turnos descanso/feriado": a["tdf"], "Total trabajado": min_a_hhmm(a["tot"]),
         "Horas extras": min_a_hhmm(a["ext"]),
         "Horas extras diurnas": min_a_hhmm(a["ext_diurna"]),
