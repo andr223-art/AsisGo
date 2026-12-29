@@ -885,9 +885,19 @@ def pagina_procesar():
             opciones_corr = []  # (label, kind, sel_id, fecha_str, pid)
             seen = set()
             corr_dates = set(corr_map.keys())
+            turno_map = {}
+            for t in res["turnos"]:
+                if t["entrada"] is not None:
+                    turno_map[(t["id"], t["entrada"].date().isoformat())] = t
             for (pid, fecha_str), c in corr_map.items():
                 key = ("corr", c["id"], fecha_str, pid)
-                label = f'{pid} - {fecha_str[8:10]}/{fecha_str[5:7]}/{fecha_str[:4]} (manual {c.get("entrada_corregida") or "--:--"} a {c.get("salida_corregida") or "--:--"})'
+                t = turno_map.get((pid, fecha_str))
+                if t is not None:
+                    label = f'{t["nombre"]} - {t["entrada"].strftime("%d/%m/%Y %H:%M")} a {t["salida"].strftime("%H:%M")} ({t["area"]})'
+                else:
+                    pinfo = cfg["personal"].get(pid, {})
+                    nombre = pinfo.get("nombre", pid)
+                    label = f'{nombre} - {fecha_str[8:10]}/{fecha_str[5:7]}/{fecha_str[:4]} (manual {c.get("entrada_corregida") or "--:--"} a {c.get("salida_corregida") or "--:--"})'
                 opciones_corr.append((label, key))
                 seen.add(key)
             for t in res["turnos"]:
