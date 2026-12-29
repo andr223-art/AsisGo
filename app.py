@@ -884,22 +884,23 @@ def pagina_procesar():
 
             opciones_corr = []  # (label, kind, sel_id, fecha_str, pid)
             seen = set()
+            corr_dates = set(corr_map.keys())
+            for (pid, fecha_str), c in corr_map.items():
+                key = ("corr", c["id"], fecha_str, pid)
+                label = f'{pid} - {fecha_str[8:10]}/{fecha_str[5:7]}/{fecha_str[:4]} (manual {c.get("entrada_corregida") or "--:--"} a {c.get("salida_corregida") or "--:--"})'
+                opciones_corr.append((label, key))
+                seen.add(key)
             for t in res["turnos"]:
                 if t["entrada"] is not None:
                     fecha_str = t["entrada"].date().isoformat()
+                    if (t["id"], fecha_str) in corr_dates:
+                        continue
                     key = ("turno", t["id"], fecha_str, t["id"])
+                    if key in seen:
+                        continue
                     label = f'{t["nombre"]} - {t["entrada"].strftime("%d/%m/%Y %H:%M")} a {t["salida"].strftime("%H:%M")} ({t["area"]})'
                     opciones_corr.append((label, key))
                     seen.add(key)
-            for (pid, fecha_str), c in corr_map.items():
-                key = ("corr", c["id"], fecha_str, pid)
-                if key in seen:
-                    continue
-                ent_c = c.get("entrada_corregida") or "--:--"
-                sal_c = c.get("salida_corregida") or "--:--"
-                label = f'{pid} - {fecha_str[8:10]}/{fecha_str[5:7]}/{fecha_str[:4]} (manual {ent_c} a {sal_c})'
-                opciones_corr.append((label, key))
-                seen.add(key)
 
             if opciones_corr:
                 col_c1, col_c2, col_c3, col_c4 = st.columns([3, 2, 2, 2])
@@ -936,9 +937,10 @@ def pagina_procesar():
                             st.rerun()
                     with col_s2:
                         if st.button("🗑️ Eliminar", key="btn_eliminar_corr", type="secondary"):
-                            if kind == "corr":
-                                database.eliminar_correccion_horario(sel_id)
-                            database.registrar_movimiento(ss.usuario, "ELIMINAR_CORRECCION", f"Eliminó corrección de {pid_sel} el {fecha_str}")
+                            c_del = corr_map.get((pid_sel, fecha_str))
+                            if c_del is not None:
+                                database.eliminar_correccion_horario(c_del["id"])
+                            database.registrar_movimiento(ss.usuario, "ELIMINAR_CORRECCION", f"Eliminó turno/corrección de {pid_sel} el {fecha_str}")
                             ss.res = motor.calcular(regs, ss.cfg, _corr_dict(database.obtener_correcciones_horario(limite=1000)))
                             regenerar_descargas(ss.res, ss.cfg)
                             st.toast("✅ Eliminado y recalculado", icon="✅")
