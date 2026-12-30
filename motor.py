@@ -971,12 +971,13 @@ def tabla_resumen(res):
             a["tdf"] += 1
 
         jornada = t.get("jornada", "")
-        if jornada == "Diurna":
-            a["turnos_diurnos"] += 1
-        elif jornada == "Mixta":
-            a["turnos_mixtos"] += 1
-        elif jornada == "Nocturna":
-            a["turnos_nocturnos"] += 1
+        if tipo_dia not in ("asueto", "feriado", "descanso", "asueto_medio_dia"):
+            if jornada == "Diurna":
+                a["turnos_diurnos"] += 1
+            elif jornada == "Mixta":
+                a["turnos_mixtos"] += 1
+            elif jornada == "Nocturna":
+                a["turnos_nocturnos"] += 1
 
         jornada = t.get("jornada", "")
         extras = t.get("extras", 0)
