@@ -681,8 +681,12 @@ def calcular(registros, cfg, correcciones=None):
         if ya_existe:
             continue
         if pid not in info:
-            continue
-        nombre, sede = info[pid]["nombre"], info[pid]["sede"]
+            # Trabajador sin marcaciones en Zlink (solo entrada manual): tomar datos de la config
+            p_cfg = cfg["personal"].get(pid, {})
+            nombre = p_cfg.get("nombre", pid)
+            sede = p_cfg.get("sede", "")
+        else:
+            nombre, sede = info[pid]["nombre"], info[pid]["sede"]
         reglas = reglas_efectivas(cfg, pid)
         area = reglas["area"]
 
